@@ -30,6 +30,15 @@ test.describe('MoonWeb lab NFC Hub E2E (Niche Customization & Full Button Contro
 
     // 3. Open Editor for Barbershop: NO "Показывать КБЖУ", section says "Услуги и прайс-лист"
     await page.getByRole('button', { name: 'Редактор', exact: true }).click();
+    await expect(page.getByRole('heading', { name: /Ссылка для записи на NFC-карту/i })).toBeVisible();
+    await expect(page.getByText(/#\/c\/0002\?guest=1/)).toBeVisible();
+    await page.getByRole('button', { name: 'С панелью демо' }).click();
+    await expect(page.getByText(/^http:\/\/.*\/#\/c\/0002$/)).toBeVisible();
+    await page.getByRole('button', { name: 'Для гостя' }).click();
+    await page.getByRole('button', { name: 'Копировать для NFC' }).click();
+    await expect(page.getByRole('button', { name: 'Скопировано' })).toBeVisible();
+    await page.screenshot({ path: 'qa-screenshots/12-nfc-link-box.png' });
+
     await expect(page.getByRole('heading', { name: /4\. Услуги и прайс-лист/i })).toBeVisible();
     await expect(page.getByText('Показывать КБЖУ')).toBeHidden();
 
@@ -49,9 +58,10 @@ test.describe('MoonWeb lab NFC Hub E2E (Niche Customization & Full Button Contro
     await expect(page.getByPlaceholder(/https:\/\/site\.ru\/price/i)).toBeVisible();
     await page.getByRole('button', { name: 'Встроенный прайс' }).first().click();
 
-    // 4. Admin Dashboard: +10 batch cards & create new venue
+    // 4. Admin Dashboard: 1-tap NFC link copy, +10 batch cards & create new venue
     await page.getByRole('button', { name: 'Карты', exact: true }).click();
     const firstVenueCard = page.locator('article').first();
+    await expect(firstVenueCard.getByRole('button', { name: /NFC-ссылка #0001/i })).toBeVisible();
     await firstVenueCard.getByRole('button', { name: '+10 карт' }).click();
     await expect(firstVenueCard).toContainText('13 карт(ы)');
 

@@ -29,6 +29,7 @@ import { BLOCK_META } from '../ui/BlockIcon';
 import { MoonLogo } from '../ui/MoonLogo';
 import { ActionButtonEditor } from './ActionButtonEditor';
 import { DishEditorList } from './DishEditorList';
+import { NfcLinkBox } from './NfcLinkBox';
 
 interface CardEditorProps {
   venue: VenueProfile;
@@ -252,6 +253,15 @@ export function CardEditor({
         <div className="mt-5 grid grid-cols-1 gap-6 lg:grid-cols-[1fr_410px] lg:items-start">
           {/* Left Column */}
           <div className={`min-w-0 space-y-4 ${mobileTab === 'preview' ? 'hidden lg:block' : 'block'}`}>
+            {/* Instant NFC Link Copy Box */}
+            <NfcLinkBox
+              venueName={venue.name}
+              accentColor={venue.accentColor}
+              boundCards={boundCards}
+              onCreateFirstCard={() => onIssueBatchCards(venue.id, 1)}
+              onNotify={onNotify}
+            />
+
             {/* Step 1: Niche & Colors */}
             <section className="rounded-[22px] border border-white/10 bg-[#12121A] p-4">
               <div className="flex items-center gap-2">

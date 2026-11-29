@@ -354,7 +354,7 @@ export function AdminDashboard({
                   </div>
 
                   {/* Actions */}
-                  <div className="mt-3.5 grid grid-cols-3 gap-2">
+                  <div className="mt-3.5 grid grid-cols-2 gap-2">
                     <button
                       type="button"
                       onClick={() => onOpenCard(firstSlug)}
@@ -374,11 +374,19 @@ export function AdminDashboard({
                     </button>
                     <button
                       type="button"
-                      onClick={() => onSimulateCard(firstSlug)}
-                      className="flex min-h-[40px] items-center justify-center gap-1 rounded-xl border border-white/10 bg-white/[0.03] px-2.5 text-xs font-medium text-moon-text hover:bg-white/[0.07]"
+                      onClick={() => copyGuestLink(firstSlug)}
+                      className="flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.03] px-2.5 text-xs font-semibold text-sky-300 hover:bg-white/[0.07]"
                     >
-                      <Nfc className="h-3.5 w-3.5 text-sky-400" />
-                      <span>NFC</span>
+                      <Copy className="h-3.5 w-3.5" />
+                      <span>NFC-ссылка #{firstSlug}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onSimulateCard(firstSlug)}
+                      className="flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.03] px-2.5 text-xs font-medium text-moon-text hover:bg-white/[0.07]"
+                    >
+                      <Nfc className="h-3.5 w-3.5 text-amber-300" />
+                      <span>Тест NFC</span>
                     </button>
                   </div>
                 </motion.article>
@@ -443,11 +451,12 @@ export function AdminDashboard({
                     <button
                       type="button"
                       onClick={() => copyGuestLink(card.slug)}
-                      title="Скопировать ссылку гостя"
+                      title="Скопировать ссылку для NFC"
                       aria-label={`Скопировать ссылку карты ${card.serial}`}
-                      className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/10 bg-white/[0.04] text-sky-300 hover:bg-white/10"
+                      className="flex h-9 items-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.04] px-2.5 text-xs font-semibold text-sky-300 hover:bg-white/10"
                     >
                       <Copy className="h-3.5 w-3.5" />
+                      <span>NFC</span>
                     </button>
                     <button
                       type="button"
