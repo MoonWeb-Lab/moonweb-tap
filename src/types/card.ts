@@ -104,6 +104,30 @@ export interface StudioState {
 
 export type AppView = 'card' | 'admin' | 'editor';
 
+export interface NicheThumbOption {
+  label: string;
+  url: string;
+}
+
+export interface NicheEditorConfig {
+  sectionTitle: string;
+  sectionSubtitle: string;
+  menuTitleLabel: string;
+  sheetBadge: string;
+  builtinMenuLabel: string;
+  addItemPlaceholder: string;
+  nameFieldLabel: string;
+  descriptionPlaceholder: string;
+  metricFieldLabel: string;
+  metricPlaceholder: string;
+  defaultMetric: string;
+  supportsNutrition: boolean;
+  quickTags: string[];
+  photoPresets: NicheThumbOption[];
+  tipsRecipientPlaceholder: string;
+  emptyItemsMessage: string;
+}
+
 export interface NichePresetTemplate {
   key: NicheKey;
   label: string;
@@ -113,6 +137,7 @@ export interface NichePresetTemplate {
   defaultStatus: string;
   defaultMenuTitle: string;
   defaultShowNutrition: boolean;
+  editor: NicheEditorConfig;
   sampleBlocks: Omit<ActionBlock, 'id'>[];
   sampleMenu: Omit<MenuItem, 'id'>[];
 }

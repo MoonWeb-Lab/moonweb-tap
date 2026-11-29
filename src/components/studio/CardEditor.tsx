@@ -1,8 +1,6 @@
 import { useState } from 'react';
 import { LayoutGroup, motion } from 'framer-motion';
 import {
-  ArrowDown,
-  ArrowUp,
   ArrowUpRight,
   Check,
   Copy,
@@ -11,8 +9,6 @@ import {
   Palette,
   Plus,
   Sparkles,
-  Star,
-  Trash2,
   Wifi,
   X,
 } from 'lucide-react';
@@ -20,7 +16,6 @@ import { COLOR_SWATCHES, NICHE_PRESETS } from '../../data/presets';
 import { getContrastText, hexToRgba } from '../../lib/color';
 import { resizeImageFile } from '../../lib/image';
 import { buildCardShareUrl, computeInitials } from '../../lib/storage';
-import { transitions } from '../../lib/transitions';
 import {
   ActionBlock,
   BlockKind,
@@ -32,6 +27,7 @@ import {
 import { PublicCardView } from '../card/PublicCardView';
 import { BLOCK_META } from '../ui/BlockIcon';
 import { MoonLogo } from '../ui/MoonLogo';
+import { ActionButtonEditor } from './ActionButtonEditor';
 import { DishEditorList } from './DishEditorList';
 
 interface CardEditorProps {
@@ -53,9 +49,9 @@ const SURFACE_OPTIONS: { key: SurfaceTheme; label: string; color: string }[] = [
 const ADDABLE_KINDS: BlockKind[] = [
   'review',
   'menu',
+  'booking',
   'wifi',
   'tips',
-  'booking',
   'instagram',
   'telegram',
   'whatsapp',
@@ -82,6 +78,13 @@ export function CardEditor({
   onNotify,
 }: CardEditorProps) {
   const [mobileTab, setMobileTab] = useState<'edit' | 'preview'>('edit');
+  const [expandedBlockId, setExpandedBlockId] = useState<string | null>(
+    venue.blocks[0]?.id || null
+  );
+
+  const nichePreset = NICHE_PRESETS[venue.niche];
+  const nicheEditor = nichePreset.editor;
+
   const primaryCard: PhysicalCard = boundCards[0] || {
     id: 'preview-card',
     serial: '0001',
@@ -97,6 +100,10 @@ export function CardEditor({
 
   const applyNichePreset = (niche: NicheKey) => {
     const preset = NICHE_PRESETS[niche];
+    const newBlocks = preset.sampleBlocks.map((b, i) => ({
+      ...b,
+      id: `preset-${niche}-${i}-${Date.now()}`,
+    }));
     onUpdateVenue({
       ...venue,
       niche,
@@ -105,16 +112,14 @@ export function CardEditor({
       statusLabel: preset.defaultStatus,
       menuTitle: preset.defaultMenuTitle,
       showNutrition: preset.defaultShowNutrition,
-      blocks: preset.sampleBlocks.map((b, i) => ({
-        ...b,
-        id: `preset-${niche}-${i}-${Date.now()}`,
-      })),
+      blocks: newBlocks,
       menuItems: preset.sampleMenu.map((m, i) => ({
         ...m,
         id: `preset-m-${niche}-${i}-${Date.now()}`,
       })),
     });
-    onNotify(`Применён шаблон: ${preset.label}`);
+    setExpandedBlockId(newBlocks[0]?.id || null);
+    onNotify(`Настроена ниша: ${preset.label}`);
   };
 
   const handleLogoUpload = async (file: File | undefined) => {
@@ -148,18 +153,20 @@ export function CardEditor({
     const newBlock: ActionBlock = {
       id: `blk-${Date.now()}`,
       kind,
-      title: meta.label,
+      title: kind === 'menu' ? nicheEditor.builtinMenuLabel : meta.label,
       subtitle: 'Нажмите для перехода',
       menuMode: kind === 'menu' ? 'builtin' : undefined,
       url: LINK_BLOCK_KINDS.includes(kind) ? 'https://t.me/moonweb_lab' : undefined,
       enabled: true,
     };
     patchVenue({ blocks: [...venue.blocks, newBlock] });
-    onNotify(`Кнопка «${meta.label}» добавлена`);
+    setExpandedBlockId(newBlock.id);
+    onNotify(`Кнопка «${newBlock.title}» добавлена — настройте её ниже`);
   };
 
   const removeBlock = (id: string) => {
     patchVenue({ blocks: venue.blocks.filter((b) => b.id !== id) });
+    if (expandedBlockId === id) setExpandedBlockId(null);
   };
 
   const copyCardUrl = async (slug: string) => {
@@ -186,11 +193,11 @@ export function CardEditor({
                 </h1>
                 <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-300">
                   <Check className="h-3 w-3" />
-                  Обновит {boundCards.length} карт(ы) сразу
+                  Ниша: {nichePreset.shortLabel}
                 </span>
               </div>
               <p className="text-[11px] text-moon-muted">
-                Все изменения мгновенно применяются ко всем NFC-картам этого заведения
+                Изменения обновляют сразу {boundCards.length} привязанных NFC-карт
               </p>
             </div>
           </div>
@@ -250,11 +257,11 @@ export function CardEditor({
               <div className="flex items-center gap-2">
                 <Sparkles className="h-4 w-4 text-amber-300" />
                 <h2 className="font-display text-sm font-bold text-white">
-                  1. Шаблон ниши и палитра
+                  1. Ниша бизнеса и стиль
                 </h2>
               </div>
               <p className="mt-1 text-xs text-moon-muted">
-                Выберите сферу бизнеса — кнопки, иконки и цвета подставятся автоматически
+                Под выбранную нишу сразу перестраиваются все блоки, кнопки и редактор прайса/меню
               </p>
 
               <div className="mt-3 flex flex-wrap gap-2">
@@ -355,10 +362,10 @@ export function CardEditor({
               </div>
             </section>
 
-            {/* Step 2: Venue Info & Logo Upload */}
+            {/* Step 2: Venue Info & Logo */}
             <section className="rounded-[22px] border border-white/10 bg-[#12121A] p-4">
               <h2 className="font-display text-sm font-bold text-white">
-                2. Карточка заведения и логотип
+                2. Профиль и логотип
               </h2>
 
               <div className="mt-3 flex flex-wrap items-center gap-3 rounded-2xl border border-white/8 bg-[#0B0B10] p-3">
@@ -467,171 +474,35 @@ export function CardEditor({
               </div>
             </section>
 
-            {/* Step 3: Action Buttons + Menu Mode Switcher + URLs */}
+            {/* Step 3: Full Button Customization */}
             <section className="rounded-[22px] border border-white/10 bg-[#12121A] p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="font-display text-sm font-bold text-white">
-                  3. Кнопки и ссылки ({venue.blocks.length})
+                  3. Кнопки на странице ({venue.blocks.length})
                 </h2>
                 <span className="text-[11px] text-moon-muted">
-                  Звёздочка — главная акцентная кнопка
+                  Нажмите на кнопку — меняются тип, текст, бейдж и ссылка
                 </span>
               </div>
 
-              <div className="mt-3 space-y-2.5">
-                {venue.blocks.map((block, index) => {
-                  const Icon = BLOCK_META[block.kind].icon;
-                  const isLinkKind = LINK_BLOCK_KINDS.includes(block.kind);
-                  const isExternalMenu = block.kind === 'menu' && block.menuMode === 'external';
-
-                  return (
-                    <motion.div
-                      key={block.id}
-                      layout
-                      transition={transitions.springSnappy}
-                      className="rounded-2xl border border-white/8 bg-[#0B0B10] p-3"
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <div className="flex items-center gap-2">
-                          <input
-                            type="checkbox"
-                            checked={block.enabled}
-                            onChange={(e) =>
-                              updateBlock(block.id, { enabled: e.target.checked })
-                            }
-                            className="h-4 w-4 accent-amber-400"
-                            aria-label={`Включить кнопку ${block.title}`}
-                          />
-                          <Icon className="h-4 w-4 text-moon-muted" />
-                          <span className="text-[11px] font-semibold uppercase tracking-wider text-moon-subtle">
-                            {BLOCK_META[block.kind].label}
-                          </span>
-                        </div>
-
-                        <div className="flex items-center gap-1">
-                          <button
-                            type="button"
-                            onClick={() =>
-                              updateBlock(block.id, { highlight: !block.highlight })
-                            }
-                            title="Выделить главным цветом"
-                            className={`flex h-7 w-7 items-center justify-center rounded-lg transition-colors ${
-                              block.highlight
-                                ? 'bg-amber-400/20 text-amber-300'
-                                : 'text-moon-subtle hover:bg-white/5 hover:text-white'
-                            }`}
-                          >
-                            <Star
-                              className="h-3.5 w-3.5"
-                              fill={block.highlight ? 'currentColor' : 'none'}
-                            />
-                          </button>
-                          <button
-                            type="button"
-                            disabled={index === 0}
-                            onClick={() => moveBlock(index, -1)}
-                            aria-label="Поднять выше"
-                            className="flex h-7 w-7 items-center justify-center rounded-lg text-moon-muted hover:bg-white/5 hover:text-white disabled:opacity-25"
-                          >
-                            <ArrowUp className="h-3.5 w-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            disabled={index === venue.blocks.length - 1}
-                            onClick={() => moveBlock(index, 1)}
-                            aria-label="Опустить ниже"
-                            className="flex h-7 w-7 items-center justify-center rounded-lg text-moon-muted hover:bg-white/5 hover:text-white disabled:opacity-25"
-                          >
-                            <ArrowDown className="h-3.5 w-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => removeBlock(block.id)}
-                            aria-label="Удалить кнопку"
-                            className="flex h-7 w-7 items-center justify-center rounded-lg text-moon-subtle hover:bg-red-500/15 hover:text-red-300"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </button>
-                        </div>
-                      </div>
-
-                      <div className="mt-2.5 grid gap-2 sm:grid-cols-2">
-                        <input
-                          type="text"
-                          value={block.title}
-                          placeholder="Название кнопки"
-                          onChange={(e) => updateBlock(block.id, { title: e.target.value })}
-                          className="rounded-xl border border-white/8 bg-[#12121A] px-3 py-2 text-xs font-medium text-white outline-none focus:border-white/25"
-                        />
-                        <input
-                          type="text"
-                          value={block.subtitle || ''}
-                          placeholder="Подпись под кнопкой"
-                          onChange={(e) =>
-                            updateBlock(block.id, { subtitle: e.target.value })
-                          }
-                          className="rounded-xl border border-white/8 bg-[#12121A] px-3 py-2 text-xs text-moon-muted outline-none focus:border-white/25"
-                        />
-                      </div>
-
-                      {/* Menu Mode Switcher (Built-in vs External Menu URL) */}
-                      {block.kind === 'menu' && (
-                        <div className="mt-2.5 space-y-2 rounded-xl border border-white/8 bg-[#12121A] p-2.5">
-                          <div className="grid grid-cols-2 gap-1.5">
-                            {[
-                              { mode: 'builtin' as const, label: 'Встроенное меню' },
-                              { mode: 'external' as const, label: 'Ссылка на своё меню' },
-                            ].map((opt) => {
-                              const active = (block.menuMode || 'builtin') === opt.mode;
-                              return (
-                                <button
-                                  key={opt.mode}
-                                  type="button"
-                                  onClick={() => updateBlock(block.id, { menuMode: opt.mode })}
-                                  className="rounded-lg border px-2.5 py-1.5 text-[11px] font-semibold transition-all"
-                                  style={
-                                    active
-                                      ? {
-                                          backgroundColor: hexToRgba(venue.accentColor, 0.16),
-                                          borderColor: venue.accentColor,
-                                          color: venue.accentColor,
-                                        }
-                                      : {
-                                          borderColor: 'rgba(255,255,255,0.08)',
-                                          color: '#9C9CAE',
-                                        }
-                                  }
-                                >
-                                  {opt.label}
-                                </button>
-                              );
-                            })}
-                          </div>
-                          {isExternalMenu && (
-                            <input
-                              type="url"
-                              value={block.url || ''}
-                              placeholder="https://site.ru/menu (ссылка на меню заведения)"
-                              onChange={(e) => updateBlock(block.id, { url: e.target.value })}
-                              className="w-full rounded-lg border border-white/10 bg-[#0B0B10] px-2.5 py-1.5 font-mono text-[11px] text-white outline-none focus:border-white/25"
-                            />
-                          )}
-                        </div>
-                      )}
-
-                      {/* Direct URL Input for Link Blocks */}
-                      {isLinkKind && (
-                        <input
-                          type="url"
-                          value={block.url || ''}
-                          placeholder="Ссылка (https://...)"
-                          onChange={(e) => updateBlock(block.id, { url: e.target.value })}
-                          className="mt-2 w-full rounded-xl border border-white/8 bg-[#12121A] px-3 py-1.5 font-mono text-[11px] text-sky-300 outline-none focus:border-white/25"
-                        />
-                      )}
-                    </motion.div>
-                  );
-                })}
+              <div className="mt-3 space-y-2">
+                {venue.blocks.map((block, index) => (
+                  <ActionButtonEditor
+                    key={block.id}
+                    block={block}
+                    index={index}
+                    total={venue.blocks.length}
+                    isExpanded={expandedBlockId === block.id}
+                    venue={venue}
+                    onToggleExpand={() =>
+                      setExpandedBlockId((prev) => (prev === block.id ? null : block.id))
+                    }
+                    onUpdateBlock={(patch) => updateBlock(block.id, patch)}
+                    onUpdateVenue={patchVenue}
+                    onMove={(dir) => moveBlock(index, dir)}
+                    onRemove={() => removeBlock(block.id)}
+                  />
+                ))}
               </div>
 
               <div className="mt-3 border-t border-white/8 pt-3">
@@ -647,15 +518,18 @@ export function CardEditor({
                       className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-white/[0.04] px-2.5 py-1.5 text-[11px] font-semibold text-moon-text hover:bg-white/10"
                     >
                       <Plus className="h-3 w-3" />
-                      <span>{BLOCK_META[kind].label}</span>
+                      <span>
+                        {kind === 'menu' ? nicheEditor.builtinMenuLabel : BLOCK_META[kind].label}
+                      </span>
                     </button>
                   ))}
                 </div>
               </div>
             </section>
 
-            {/* Step 4: Rich Built-in Menu (Photos, Weight, KBJU) */}
+            {/* Step 4: Niche-Tailored Services / Menu / Catalog */}
             <DishEditorList
+              niche={venue.niche}
               menuTitle={venue.menuTitle}
               showNutrition={venue.showNutrition}
               items={venue.menuItems}
@@ -666,12 +540,12 @@ export function CardEditor({
               onNotify={onNotify}
             />
 
-            {/* Step 5: Wi-Fi & Tips */}
+            {/* Step 5: Wi-Fi & Tips Quick Block */}
             <section className="rounded-[22px] border border-white/10 bg-[#12121A] p-4">
               <div className="flex items-center gap-2">
                 <Wifi className="h-4 w-4 text-sky-400" />
                 <h2 className="font-display text-sm font-bold text-white">
-                  5. Wi-Fi, чаевые и ссылки отзывов
+                  5. Wi-Fi и чаевые
                 </h2>
               </div>
 
@@ -703,6 +577,7 @@ export function CardEditor({
                   <input
                     type="text"
                     value={venue.tips.recipientName}
+                    placeholder={nicheEditor.tipsRecipientPlaceholder}
                     onChange={(e) =>
                       patchVenue({ tips: { ...venue.tips, recipientName: e.target.value } })
                     }
@@ -723,7 +598,7 @@ export function CardEditor({
               </div>
             </section>
 
-            {/* Step 6: Multi-Card Manager for this Venue (1 -> 10 cards!) */}
+            {/* Step 6: Multi-Card Manager */}
             <section className="rounded-[22px] border border-white/10 bg-[#12121A] p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
@@ -748,8 +623,8 @@ export function CardEditor({
               </div>
 
               <p className="mt-1.5 text-xs text-moon-muted">
-                Если заведению нужно 10 карт (на каждый столик), нажмите «+10 карт» — все они
-                подтянутся к этому профилю, но каждая считает свои касания отдельно.
+                Если заведению нужно 10 карт (на каждый столик или рабочее место), нажмите «+10
+                карт» — все они обновятся из этого одного профиля.
               </p>
 
               <div className="mt-3 space-y-2">

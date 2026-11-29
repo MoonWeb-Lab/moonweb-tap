@@ -5,16 +5,19 @@ import {
   Flame,
   ImagePlus,
   Plus,
+  Scissors,
+  Sparkles,
   Trash2,
   UtensilsCrossed,
   X,
 } from 'lucide-react';
-import { DEMO_THUMBS } from '../../data/presets';
+import { NICHE_PRESETS } from '../../data/presets';
 import { hexToRgba } from '../../lib/color';
 import { resizeImageFile } from '../../lib/image';
-import { MenuItem } from '../../types/card';
+import { MenuItem, NicheKey } from '../../types/card';
 
 interface DishEditorListProps {
+  niche: NicheKey;
   menuTitle: string;
   showNutrition: boolean;
   items: MenuItem[];
@@ -25,18 +28,8 @@ interface DishEditorListProps {
   onNotify: (msg: string) => void;
 }
 
-const PRESET_THUMB_OPTIONS = [
-  { label: 'Кофе', url: DEMO_THUMBS.coffee },
-  { label: 'Десерт', url: DEMO_THUMBS.croissant },
-  { label: 'Завтрак', url: DEMO_THUMBS.breakfast },
-  { label: 'Боул', url: DEMO_THUMBS.bowl },
-  { label: 'Паста', url: DEMO_THUMBS.pasta },
-  { label: 'Бьюти', url: DEMO_THUMBS.beauty },
-];
-
-const QUICK_TAGS = ['', 'Хит', 'Новинка', 'Веган', 'Острое'];
-
 export function DishEditorList({
+  niche,
   menuTitle,
   showNutrition,
   items,
@@ -47,35 +40,40 @@ export function DishEditorList({
   onNotify,
 }: DishEditorListProps) {
   const [expandedId, setExpandedId] = useState<string | null>(null);
-  const [newDishName, setNewDishName] = useState('');
-  const [newDishPrice, setNewDishPrice] = useState('');
+  const [newItemName, setNewItemName] = useState('');
+  const [newItemPrice, setNewItemPrice] = useState('');
+
+  const nicheEditor = NICHE_PRESETS[niche].editor;
+  const allowNutrition = nicheEditor.supportsNutrition;
 
   const updateItem = (id: string, patch: Partial<MenuItem>) => {
     onChangeItems(items.map((m) => (m.id === id ? { ...m, ...patch } : m)));
   };
 
-  const addDish = () => {
-    if (!newDishName.trim()) return;
+  const addItem = () => {
+    if (!newItemName.trim()) return;
     const created: MenuItem = {
       id: `mi-${Date.now()}`,
-      category: 'Новинки',
-      name: newDishName.trim(),
-      description: 'Добавьте состав и описание блюда',
-      price: newDishPrice.trim() || '12 BYN',
-      weight: '250 г',
-      imageUrl: DEMO_THUMBS.coffee,
-      nutrition: { calories: '280', protein: '8', fats: '12', carbs: '34' },
-      tag: 'Новинка',
+      category: 'Основное',
+      name: newItemName.trim(),
+      description: nicheEditor.descriptionPlaceholder,
+      price: newItemPrice.trim() || '25 BYN',
+      weight: nicheEditor.defaultMetric,
+      imageUrl: nicheEditor.photoPresets[0]?.url,
+      nutrition: allowNutrition
+        ? { calories: '280', protein: '8', fats: '12', carbs: '34' }
+        : undefined,
+      tag: nicheEditor.quickTags[1] || undefined,
       popular: true,
     };
     onChangeItems([created, ...items]);
-    setNewDishName('');
-    setNewDishPrice('');
+    setNewItemName('');
+    setNewItemPrice('');
     setExpandedId(created.id);
-    onNotify('Позиция добавлена — раскройте её для фото и КБЖУ');
+    onNotify('Позиция добавлена — раскройте карточку для настройки');
   };
 
-  const removeDish = (id: string) => {
+  const removeItem = (id: string) => {
     onChangeItems(items.filter((m) => m.id !== id));
     if (expandedId === id) setExpandedId(null);
   };
@@ -85,42 +83,47 @@ export function DishEditorList({
     try {
       const dataUrl = await resizeImageFile(file, 420);
       updateItem(itemId, { imageUrl: dataUrl });
-      onNotify('Фото блюда загружено');
+      onNotify('Картинка загружена');
     } catch {
       onNotify('Не удалось загрузить картинку');
     }
   };
 
+  const SectionIcon =
+    niche === 'barber' ? Scissors : allowNutrition ? UtensilsCrossed : Sparkles;
+
   return (
     <section className="rounded-[22px] border border-white/10 bg-[#12121A] p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <UtensilsCrossed className="h-4 w-4 text-amber-300" />
+          <SectionIcon className="h-4 w-4" style={{ color: accentColor }} />
           <h2 className="font-display text-sm font-bold text-white">
-            4. Встроенное меню ({items.length})
+            4. {nicheEditor.sectionTitle} ({items.length})
           </h2>
         </div>
 
-        {/* Toggle КБЖУ */}
-        <label className="flex cursor-pointer items-center gap-2 rounded-xl border border-white/10 bg-[#0B0B10] px-3 py-1.5 text-xs">
-          <input
-            type="checkbox"
-            checked={showNutrition}
-            onChange={(e) => onToggleShowNutrition(e.target.checked)}
-            className="h-4 w-4 accent-amber-400"
-          />
-          <Flame className="h-3.5 w-3.5 text-amber-300" />
-          <span className="font-semibold text-white">Показывать КБЖУ</span>
-        </label>
+        {/* Show KBJU toggle ONLY for food niches (cafe, bistro) */}
+        {allowNutrition && (
+          <label className="flex cursor-pointer items-center gap-2 rounded-xl border border-white/10 bg-[#0B0B10] px-3 py-1.5 text-xs">
+            <input
+              type="checkbox"
+              checked={showNutrition}
+              onChange={(e) => onToggleShowNutrition(e.target.checked)}
+              className="h-4 w-4 accent-amber-400"
+            />
+            <Flame className="h-3.5 w-3.5 text-amber-300" />
+            <span className="font-semibold text-white">Показывать КБЖУ</span>
+          </label>
+        )}
       </div>
 
-      <p className="mt-1.5 text-xs text-moon-muted">
-        Добавьте фото, вес и КБЖУ — клиент открывает меню прямо внутри визитки.
-      </p>
+      <p className="mt-1.5 text-xs text-moon-muted">{nicheEditor.sectionSubtitle}</p>
 
-      {/* Menu Title */}
+      {/* Section Title Input */}
       <label className="mt-3 block">
-        <span className="text-[11px] font-medium text-moon-muted">Заголовок меню</span>
+        <span className="text-[11px] font-medium text-moon-muted">
+          {nicheEditor.menuTitleLabel}
+        </span>
         <input
           type="text"
           value={menuTitle}
@@ -129,26 +132,26 @@ export function DishEditorList({
         />
       </label>
 
-      {/* Quick Add Dish */}
+      {/* Quick Add Item */}
       <div className="mt-3 flex gap-2">
         <input
           type="text"
-          value={newDishName}
-          onChange={(e) => setNewDishName(e.target.value)}
-          placeholder="Новое блюдо или услуга"
+          value={newItemName}
+          onChange={(e) => setNewItemName(e.target.value)}
+          placeholder={nicheEditor.addItemPlaceholder}
           className="min-w-0 flex-1 rounded-xl border border-white/10 bg-[#0B0B10] px-3 py-2 text-xs text-white outline-none focus:border-white/25"
         />
         <input
           type="text"
-          value={newDishPrice}
-          onChange={(e) => setNewDishPrice(e.target.value)}
-          placeholder="12 BYN"
+          value={newItemPrice}
+          onChange={(e) => setNewItemPrice(e.target.value)}
+          placeholder="Цена"
           className="w-24 rounded-xl border border-white/10 bg-[#0B0B10] px-3 py-2 font-mono text-xs text-white outline-none focus:border-white/25"
         />
         <button
           type="button"
-          onClick={addDish}
-          aria-label="Добавить блюдо"
+          onClick={addItem}
+          aria-label="Добавить позицию"
           className="flex shrink-0 items-center justify-center rounded-xl px-3 text-xs font-bold text-[#09090D]"
           style={{ backgroundColor: accentColor }}
         >
@@ -156,7 +159,7 @@ export function DishEditorList({
         </button>
       </div>
 
-      {/* Dish Rows */}
+      {/* Items List */}
       <div className="mt-3 space-y-2">
         {items.map((item) => {
           const isOpen = expandedId === item.id;
@@ -165,7 +168,6 @@ export function DishEditorList({
               key={item.id}
               className="overflow-hidden rounded-2xl border border-white/8 bg-[#0B0B10]"
             >
-              {/* Summary Row */}
               <div className="flex items-center justify-between gap-2 p-2.5">
                 <button
                   type="button"
@@ -181,7 +183,7 @@ export function DishEditorList({
                       />
                     ) : (
                       <div className="flex h-full w-full items-center justify-center text-moon-subtle">
-                        <UtensilsCrossed className="h-4 w-4" />
+                        <SectionIcon className="h-4 w-4" />
                       </div>
                     )}
                   </div>
@@ -192,8 +194,10 @@ export function DishEditorList({
                     <div className="flex items-center gap-2 font-mono text-[11px] text-moon-muted">
                       <span>{item.price}</span>
                       {item.weight && <span>• {item.weight}</span>}
-                      {showNutrition && item.nutrition?.calories && (
-                        <span className="text-amber-300">• {item.nutrition.calories} ккал</span>
+                      {allowNutrition && showNutrition && item.nutrition?.calories && (
+                        <span className="text-amber-300">
+                          • {item.nutrition.calories} ккал
+                        </span>
                       )}
                     </div>
                   </div>
@@ -206,7 +210,7 @@ export function DishEditorList({
 
                 <button
                   type="button"
-                  onClick={() => removeDish(item.id)}
+                  onClick={() => removeItem(item.id)}
                   aria-label={`Удалить ${item.name}`}
                   className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-moon-subtle hover:bg-red-500/15 hover:text-red-300"
                 >
@@ -214,19 +218,21 @@ export function DishEditorList({
                 </button>
               </div>
 
-              {/* Expanded Dish Detail Form */}
-              <AnimatePresence>
+              <AnimatePresence initial={false}>
                 {isOpen && (
                   <motion.div
                     initial={{ height: 0, opacity: 0 }}
                     animate={{ height: 'auto', opacity: 1 }}
                     exit={{ height: 0, opacity: 0 }}
+                    transition={{ duration: 0.16, ease: 'easeOut' }}
                     className="overflow-hidden border-t border-white/8"
                   >
                     <div className="space-y-3 p-3">
                       <div className="grid gap-2 sm:grid-cols-2">
                         <label className="block">
-                          <span className="text-[10.5px] text-moon-muted">Название</span>
+                          <span className="text-[10.5px] text-moon-muted">
+                            {nicheEditor.nameFieldLabel}
+                          </span>
                           <input
                             type="text"
                             value={item.name}
@@ -253,11 +259,13 @@ export function DishEditorList({
                           />
                         </label>
                         <label className="block">
-                          <span className="text-[10.5px] text-moon-muted">Вес / объём</span>
+                          <span className="text-[10.5px] text-moon-muted">
+                            {nicheEditor.metricFieldLabel}
+                          </span>
                           <input
                             type="text"
                             value={item.weight || ''}
-                            placeholder="300 мл / 250 г"
+                            placeholder={nicheEditor.metricPlaceholder}
                             onChange={(e) => updateItem(item.id, { weight: e.target.value })}
                             className="mt-1 w-full rounded-xl border border-white/10 bg-[#12121A] px-2.5 py-2 font-mono text-xs text-white outline-none"
                           />
@@ -265,19 +273,20 @@ export function DishEditorList({
                       </div>
 
                       <label className="block">
-                        <span className="text-[10.5px] text-moon-muted">Описание / состав</span>
+                        <span className="text-[10.5px] text-moon-muted">Описание</span>
                         <input
                           type="text"
                           value={item.description}
+                          placeholder={nicheEditor.descriptionPlaceholder}
                           onChange={(e) => updateItem(item.id, { description: e.target.value })}
                           className="mt-1 w-full rounded-xl border border-white/10 bg-[#12121A] px-2.5 py-2 text-xs text-white outline-none"
                         />
                       </label>
 
-                      {/* Tag selector */}
+                      {/* Niche-tailored tags */}
                       <div className="flex flex-wrap items-center gap-1.5">
                         <span className="text-[10.5px] text-moon-muted">Метка:</span>
-                        {QUICK_TAGS.map((tagVal) => {
+                        {nicheEditor.quickTags.map((tagVal) => {
                           const active = (item.tag || '') === tagVal;
                           return (
                             <button
@@ -304,11 +313,11 @@ export function DishEditorList({
                         })}
                       </div>
 
-                      {/* Image upload + URL + quick gallery */}
+                      {/* Image upload + URL + niche-specific quick icons */}
                       <div className="space-y-2 rounded-xl border border-white/8 bg-[#12121A] p-2.5">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <span className="text-[10.5px] font-semibold text-white">
-                            Картинка блюда
+                            Фото / иконка
                           </span>
                           <div className="flex items-center gap-1.5">
                             <label className="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-white/10 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-white/15">
@@ -343,7 +352,7 @@ export function DishEditorList({
                         />
 
                         <div className="flex flex-wrap gap-1.5">
-                          {PRESET_THUMB_OPTIONS.map((preset) => (
+                          {nicheEditor.photoPresets.map((preset) => (
                             <button
                               key={preset.label}
                               type="button"
@@ -356,8 +365,8 @@ export function DishEditorList({
                         </div>
                       </div>
 
-                      {/* KBJU Inputs */}
-                      {showNutrition && (
+                      {/* KBJU Inputs — ONLY for food niches */}
+                      {allowNutrition && showNutrition && (
                         <div className="rounded-xl border border-white/8 bg-[#12121A] p-2.5">
                           <div className="mb-2 flex items-center gap-1.5 text-[10.5px] font-semibold text-amber-300">
                             <Flame className="h-3.5 w-3.5" />

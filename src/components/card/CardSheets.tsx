@@ -13,6 +13,7 @@ import {
   Wifi,
   X,
 } from 'lucide-react';
+import { NICHE_PRESETS } from '../../data/presets';
 import { getContrastText, hexToRgba } from '../../lib/color';
 import { buildWifiQrPayload } from '../../lib/qr';
 import { buildCardShareUrl } from '../../lib/storage';
@@ -86,6 +87,8 @@ export function CardSheets({ sheet, venue, card, onClose, onNotify }: CardSheets
     setTimeout(() => setCopiedKey((prev) => (prev === keyId ? null : prev)), 2000);
   };
 
+  const nicheEditor = NICHE_PRESETS[venue.niche].editor;
+  const allowNutrition = nicheEditor.supportsNutrition && venue.showNutrition;
   const accentContrast = getContrastText(venue.accentColor);
   const shareUrl = buildCardShareUrl(card.slug, true);
   const wifiQr = buildWifiQrPayload(venue.wifi.ssid, venue.wifi.password);
@@ -149,9 +152,9 @@ export function CardSheets({ sheet, venue, card, onClose, onNotify }: CardSheets
                           color: venue.accentColor,
                         }}
                       >
-                        Онлайн без PDF
+                        {nicheEditor.sheetBadge}
                       </span>
-                      {venue.showNutrition && (
+                      {allowNutrition && (
                         <span className="inline-flex items-center gap-1 rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-0.5 text-[11px] font-medium text-moon-muted">
                           <Flame className="h-3 w-3 text-amber-300" />
                           <span>С КБЖУ</span>
@@ -195,10 +198,10 @@ export function CardSheets({ sheet, venue, card, onClose, onNotify }: CardSheets
                     </div>
                   )}
 
-                  {/* Rich Dish Cards */}
+                  {/* Rich Dish / Service Cards */}
                   <div className="space-y-2.5">
                     {filteredMenu.map((item) => {
-                      const nutritionText = venue.showNutrition ? formatNutrition(item) : null;
+                      const nutritionText = allowNutrition ? formatNutrition(item) : null;
                       const isExpanded = expandedItemId === item.id;
                       const badgeText = item.tag || (item.popular ? 'Хит' : null);
 
@@ -299,7 +302,7 @@ export function CardSheets({ sheet, venue, card, onClose, onNotify }: CardSheets
                                       />
                                     </div>
                                   )}
-                                  {venue.showNutrition && item.nutrition && (
+                                  {allowNutrition && item.nutrition && (
                                     <div className="grid grid-cols-4 gap-1.5 text-center">
                                       {[
                                         { label: 'Ккал', val: item.nutrition.calories || '—' },
@@ -328,7 +331,7 @@ export function CardSheets({ sheet, venue, card, onClose, onNotify }: CardSheets
                     })}
                     {filteredMenu.length === 0 && (
                       <p className="py-6 text-center text-sm text-moon-muted">
-                        Позиции пока не добавлены — добавьте блюда в конструкторе.
+                        {nicheEditor.emptyItemsMessage}
                       </p>
                     )}
                   </div>
