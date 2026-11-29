@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { LayoutGroup, motion } from 'framer-motion';
+import { AnimatePresence, LayoutGroup, motion } from 'framer-motion';
 import {
   ArrowUpRight,
   ChevronDown,
@@ -53,14 +53,17 @@ export function AdminDashboard({
   const [showArch, setShowArch] = useState(true);
   const [activeTab, setActiveTab] = useState<'venues' | 'cards'>('venues');
   const [cardFilter, setCardFilter] = useState<'all' | 'assigned' | 'free'>('all');
+  const [openGroupIds, setOpenGroupIds] = useState<string[]>([]);
+
+  const toggleRegistryGroup = (groupId: string) => {
+    setOpenGroupIds((prev) =>
+      prev.includes(groupId) ? prev.filter((id) => id !== groupId) : [...prev, groupId]
+    );
+  };
 
   const totalTaps = useMemo(() => cards.reduce((sum, c) => sum + c.taps, 0), [cards]);
 
-  const filteredCards = useMemo(() => {
-    if (cardFilter === 'assigned') return cards.filter((c) => c.venueId !== null);
-    if (cardFilter === 'free') return cards.filter((c) => c.venueId === null);
-    return cards;
-  }, [cards, cardFilter]);
+  const freeCards = useMemo(() => cards.filter((c) => c.venueId === null), [cards]);
 
   const copyGuestLink = async (slug: string) => {
     const url = buildCardShareUrl(slug, true);
@@ -73,6 +76,94 @@ export function AdminDashboard({
     await copyTextToClipboard(url);
     onNotify(`Кабинет владельца для «${venue.name}» скопирован`);
   };
+
+  const renderRegistryCardRow = (card: PhysicalCard, accentHex: string | null) => (
+    <div
+      key={card.id}
+      className="flex flex-col gap-2.5 rounded-xl border border-white/8 bg-[#12121A] p-3 sm:flex-row sm:items-center sm:justify-between"
+    >
+      <div className="flex min-w-0 flex-1 items-center gap-3">
+        <span
+          className="shrink-0 rounded-xl px-2.5 py-1.5 font-mono text-xs font-bold"
+          style={
+            accentHex
+              ? {
+                  backgroundColor: hexToRgba(accentHex, 0.16),
+                  color: accentHex,
+                }
+              : {
+                  backgroundColor: 'rgba(255,255,255,0.08)',
+                  color: '#A1A1B0',
+                }
+          }
+        >
+          #{card.serial}
+        </span>
+        <div className="min-w-0 flex-1 space-y-0.5">
+          <input
+            type="text"
+            value={card.label}
+            onChange={(e) => onUpdateCardLabel(card.id, e.target.value)}
+            className="w-full bg-transparent text-sm font-semibold text-white outline-none focus:underline"
+            aria-label={`Подпись карты ${card.serial}`}
+          />
+          <div className="flex flex-wrap items-center gap-2 text-[11px] text-moon-muted">
+            <code className="font-mono text-sky-300">
+              #/c/{card.slug}
+              {accentHex ? '?guest=1' : ''}
+            </code>
+            <span>• {card.taps} касаний</span>
+          </div>
+        </div>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2">
+        <select
+          value={card.venueId || ''}
+          onChange={(e) => onReassignCard(card.id, e.target.value || null)}
+          aria-label={`Заведение для карты ${card.serial}`}
+          className="min-h-[36px] rounded-xl border border-white/12 bg-[#0B0B10] px-2.5 text-xs text-white outline-none"
+        >
+          <option value="">— Свободна (резерв) —</option>
+          {venues.map((v) => (
+            <option key={v.id} value={v.id}>
+              {v.name}
+            </option>
+          ))}
+        </select>
+
+        <button
+          type="button"
+          onClick={() => copyGuestLink(card.slug)}
+          title="Скопировать ссылку для NFC"
+          aria-label={`Скопировать ссылку карты ${card.serial}`}
+          className="flex h-9 items-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.04] px-2.5 text-xs font-semibold text-sky-300 hover:bg-white/10"
+        >
+          <Copy className="h-3.5 w-3.5" />
+          <span>NFC</span>
+        </button>
+        {accentHex && (
+          <button
+            type="button"
+            onClick={() => onSimulateCard(card.slug)}
+            title="Тест NFC"
+            aria-label={`Тест NFC карты ${card.serial}`}
+            className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/10 bg-white/[0.04] text-white hover:bg-white/10"
+          >
+            <Nfc className="h-3.5 w-3.5" />
+          </button>
+        )}
+        <button
+          type="button"
+          onClick={() => onOpenCard(card.slug)}
+          className="flex h-9 items-center gap-1 rounded-xl bg-white/12 px-3 text-xs font-semibold text-white hover:bg-white/20"
+        >
+          <span>Открыть</span>
+          <ArrowUpRight className="h-3.5 w-3.5" />
+        </button>
+      </div>
+    </div>
+  );
 
   return (
     <div className="min-h-dvh bg-[#08080C] px-4 pb-32 pt-safe text-moon-text sm:px-6 sm:pt-8">
@@ -425,90 +516,182 @@ export function AdminDashboard({
           </motion.div>
         )}
 
-        {/* Tab 2: Physical Cards Registry */}
+        {/* Tab 2: Physical Cards Registry Grouped by Venue */}
         {activeTab === 'cards' && (
           <div className="mt-4 space-y-2.5">
-            {filteredCards.map((card) => {
-              const boundVenue = venues.find((v) => v.id === card.venueId) || null;
-              const chipAccent = boundVenue?.accentColor || '#6E6E7D';
+            {cardFilter !== 'free' &&
+              venues.map((venue) => {
+                const venueCards = cards.filter((c) => c.venueId === venue.id);
+                const venueTaps = venueCards.reduce((sum, c) => sum + c.taps, 0);
+                const isOpen = openGroupIds.includes(venue.id);
 
-              return (
-                <div
-                  key={card.id}
-                  className="flex flex-col gap-3 rounded-2xl border border-white/10 bg-[#12121A] p-3.5 sm:flex-row sm:items-center sm:justify-between"
-                >
-                  <div className="flex min-w-0 flex-1 items-center gap-3">
-                    <span
-                      className="shrink-0 rounded-xl px-2.5 py-1.5 font-mono text-xs font-bold"
-                      style={{
-                        backgroundColor: hexToRgba(chipAccent, 0.16),
-                        color: boundVenue ? chipAccent : '#A1A1B0',
-                      }}
+                return (
+                  <div
+                    key={`reg-group-${venue.id}`}
+                    className="overflow-hidden rounded-2xl border border-white/10 bg-[#12121A]"
+                  >
+                    {/* Clickable Venue Row */}
+                    <button
+                      type="button"
+                      onClick={() => toggleRegistryGroup(venue.id)}
+                      aria-expanded={isOpen}
+                      className="flex w-full items-center justify-between gap-3 p-3.5 text-left transition-colors hover:bg-white/[0.03]"
                     >
-                      #{card.serial}
-                    </span>
+                      <div className="flex min-w-0 items-center gap-3">
+                        <div
+                          className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl font-display text-sm font-extrabold"
+                          style={{
+                            backgroundColor: hexToRgba(venue.accentColor, 0.16),
+                            color: venue.accentColor,
+                            border: `1px solid ${hexToRgba(venue.accentColor, 0.35)}`,
+                          }}
+                        >
+                          {venue.logoUrl ? (
+                            <img src={venue.logoUrl} alt="" className="h-full w-full object-cover" />
+                          ) : (
+                            venue.initials
+                          )}
+                        </div>
 
-                    <div className="min-w-0 flex-1 space-y-1">
-                      <input
-                        type="text"
-                        value={card.label}
-                        onChange={(e) => onUpdateCardLabel(card.id, e.target.value)}
-                        className="w-full bg-transparent text-sm font-semibold text-white outline-none focus:underline"
-                        aria-label={`Подпись карты ${card.serial}`}
-                      />
-                      <div className="flex flex-wrap items-center gap-2 text-[11px] text-moon-muted">
-                        <code className="font-mono text-sky-300">#/c/{card.slug}</code>
-                        <span>• {card.taps} касаний</span>
+                        <div className="min-w-0">
+                          <div className="truncate font-display text-sm font-bold text-white">
+                            {venue.name}
+                          </div>
+                          <div className="mt-0.5 flex flex-wrap items-center gap-2 text-[11px] text-moon-muted">
+                            <span
+                              className="rounded-md px-1.5 py-0.5 font-mono font-semibold"
+                              style={{
+                                backgroundColor: hexToRgba(venue.accentColor, 0.14),
+                                color: venue.accentColor,
+                              }}
+                            >
+                              {venueCards.length} карт(ы)
+                            </span>
+                            <span>• {venueTaps} касаний</span>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="flex shrink-0 items-center gap-2">
+                        <span className="hidden text-xs text-moon-muted sm:inline">
+                          {isOpen ? 'Скрыть' : 'Показать карты'}
+                        </span>
+                        <ChevronDown
+                          className={`h-4 w-4 text-moon-muted transition-transform duration-200 ${
+                            isOpen ? 'rotate-180' : ''
+                          }`}
+                        />
+                      </div>
+                    </button>
+
+                    {/* Expanded Cards Inside Venue */}
+                    <AnimatePresence initial={false}>
+                      {isOpen && (
+                        <motion.div
+                          initial={{ height: 0, opacity: 0 }}
+                          animate={{ height: 'auto', opacity: 1 }}
+                          exit={{ height: 0, opacity: 0 }}
+                          transition={{ duration: 0.18, ease: 'easeOut' }}
+                          className="overflow-hidden border-t border-white/8 bg-[#0B0B10]/65"
+                        >
+                          <div className="space-y-2 p-3">
+                            <div className="flex flex-wrap items-center justify-between gap-2 pb-1">
+                              <span className="text-[11px] text-moon-muted">
+                                Все физические карты заведения ({venueCards.length}):
+                              </span>
+                              <div className="flex items-center gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() => onIssueBatchCards(venue.id, 1)}
+                                  className="rounded-lg border border-white/10 bg-white/[0.05] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-white/15"
+                                >
+                                  +1 карта
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => onIssueBatchCards(venue.id, 10)}
+                                  className="rounded-lg bg-amber-400/20 px-2.5 py-1 text-[11px] font-semibold text-amber-300 hover:bg-amber-400/30"
+                                >
+                                  +10 карт
+                                </button>
+                              </div>
+                            </div>
+
+                            {venueCards.map((card) =>
+                              renderRegistryCardRow(card, venue.accentColor)
+                            )}
+
+                            {venueCards.length === 0 && (
+                              <div className="rounded-xl border border-white/8 bg-[#12121A] p-4 text-center text-xs text-moon-muted">
+                                У этого заведения пока нет карт — нажмите «+1 карта» или «+10 карт»
+                                выше.
+                              </div>
+                            )}
+                          </div>
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
+                  </div>
+                );
+              })}
+
+            {/* Spare / Unassigned Reserve Cards Group */}
+            {cardFilter !== 'assigned' && (
+              <div className="overflow-hidden rounded-2xl border border-white/10 bg-[#12121A]">
+                <button
+                  type="button"
+                  onClick={() => toggleRegistryGroup('__free__')}
+                  aria-expanded={openGroupIds.includes('__free__') || cardFilter === 'free'}
+                  className="flex w-full items-center justify-between gap-3 p-3.5 text-left transition-colors hover:bg-white/[0.03]"
+                >
+                  <div className="flex min-w-0 items-center gap-3">
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-white/[0.04] text-moon-muted">
+                      <Nfc className="h-4 w-4" />
+                    </div>
+                    <div className="min-w-0">
+                      <div className="font-display text-sm font-bold text-white">
+                        Свободные карты (резерв)
+                      </div>
+                      <div className="mt-0.5 text-[11px] text-moon-muted">
+                        <span className="rounded-md bg-white/10 px-1.5 py-0.5 font-mono font-semibold text-white">
+                          {freeCards.length} карт(ы)
+                        </span>{' '}
+                        • готовы к привязке к любому заведению
                       </div>
                     </div>
                   </div>
+                  <ChevronDown
+                    className={`h-4 w-4 shrink-0 text-moon-muted transition-transform duration-200 ${
+                      openGroupIds.includes('__free__') || cardFilter === 'free'
+                        ? 'rotate-180'
+                        : ''
+                    }`}
+                  />
+                </button>
 
-                  <div className="flex flex-wrap items-center gap-2">
-                    <select
-                      value={card.venueId || ''}
-                      onChange={(e) => onReassignCard(card.id, e.target.value || null)}
-                      aria-label={`Заведение для карты ${card.serial}`}
-                      className="min-h-[38px] rounded-xl border border-white/12 bg-[#0B0B10] px-2.5 text-xs text-white outline-none"
+                <AnimatePresence initial={false}>
+                  {(openGroupIds.includes('__free__') || cardFilter === 'free') && (
+                    <motion.div
+                      initial={{ height: 0, opacity: 0 }}
+                      animate={{ height: 'auto', opacity: 1 }}
+                      exit={{ height: 0, opacity: 0 }}
+                      transition={{ duration: 0.18, ease: 'easeOut' }}
+                      className="overflow-hidden border-t border-white/8 bg-[#0B0B10]/65"
                     >
-                      <option value="">— Свободна (резерв) —</option>
-                      {venues.map((v) => (
-                        <option key={v.id} value={v.id}>
-                          {v.name}
-                        </option>
-                      ))}
-                    </select>
+                      <div className="space-y-2 p-3">
+                        {freeCards.map((card) => renderRegistryCardRow(card, null))}
 
-                    <button
-                      type="button"
-                      onClick={() => copyGuestLink(card.slug)}
-                      title="Скопировать ссылку для NFC"
-                      aria-label={`Скопировать ссылку карты ${card.serial}`}
-                      className="flex h-9 items-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.04] px-2.5 text-xs font-semibold text-sky-300 hover:bg-white/10"
-                    >
-                      <Copy className="h-3.5 w-3.5" />
-                      <span>NFC</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => onSimulateCard(card.slug)}
-                      title="Тест NFC"
-                      aria-label={`Тест NFC карты ${card.serial}`}
-                      className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/10 bg-white/[0.04] text-white hover:bg-white/10"
-                    >
-                      <Nfc className="h-3.5 w-3.5" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => onOpenCard(card.slug)}
-                      className="flex h-9 items-center gap-1 rounded-xl bg-white/12 px-3 text-xs font-semibold text-white hover:bg-white/20"
-                    >
-                      <span>Открыть</span>
-                      <ArrowUpRight className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
-                </div>
-              );
-            })}
+                        {freeCards.length === 0 && (
+                          <div className="rounded-xl border border-white/8 bg-[#12121A] p-4 text-center text-xs text-moon-muted">
+                            Свободных карт в резерве нет — все карты распределены по заведениям.
+                          </div>
+                        )}
+                      </div>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </div>
+            )}
           </div>
         )}
       </div>

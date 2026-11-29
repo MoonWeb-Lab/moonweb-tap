@@ -83,6 +83,14 @@ test.describe('MoonWeb lab NFC Hub E2E (Niche Customization & Full Button Contro
     await firstVenueCard.getByRole('button', { name: '+10 карт' }).click();
     await expect(firstVenueCard).toContainText('13 карт(ы)');
 
+    // Switch to Registry tab -> shows venues -> click venue to see its cards (#0008)
+    await page.getByRole('button', { name: /Реестр карт/i }).click();
+    await expect(page.getByText('#0008', { exact: true })).toBeHidden();
+    await page.getByRole('button', { name: /Кофейня «Место» 13 карт/i }).click();
+    await expect(page.getByText('#0008', { exact: true })).toBeVisible();
+    await page.waitForTimeout(260);
+    await page.screenshot({ path: 'qa-screenshots/14-registry-grouped.png' });
+
     await page.getByRole('button', { name: 'Новое заведение' }).click();
     await expect(page.getByRole('heading', { name: /Настройка: Новое заведение/i })).toBeVisible();
 
