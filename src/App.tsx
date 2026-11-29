@@ -1,16 +1,18 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
-import { ArrowLeft, Nfc, SlidersHorizontal } from 'lucide-react';
+import { ArrowLeft, Lock, Nfc, SlidersHorizontal } from 'lucide-react';
 import { PublicCardView } from './components/card/PublicCardView';
 import { AdminDashboard } from './components/studio/AdminDashboard';
 import { CardEditor } from './components/studio/CardEditor';
 import { NfcTapSimulator } from './components/studio/NfcTapSimulator';
+import { OwnerPortal } from './components/studio/OwnerPortal';
 import { StudioDock } from './components/studio/StudioDock';
 import { MoonLogo } from './components/ui/MoonLogo';
 import { Toast } from './components/ui/Toast';
 import {
   createBatchPhysicalCards,
   createNewVenueWithCards,
+  generateOwnerToken,
   loadStudioState,
   parseHashRoute,
   resetStudioState,
@@ -30,9 +32,16 @@ export function App() {
   );
   const [activeVenueId, setActiveVenueId] = useState<string>(() => {
     if (initialRoute.view === 'editor') return initialRoute.target;
+    if (initialRoute.view === 'owner') {
+      const byToken = studio.venues.find((v) => v.ownerToken === initialRoute.target);
+      return byToken?.id || '';
+    }
     const foundCard = studio.cards.find((c) => c.slug === initialRoute.target);
     return foundCard?.venueId || studio.venues[0]?.id || '';
   });
+  const [ownerTokenParam, setOwnerTokenParam] = useState<string>(() =>
+    initialRoute.view === 'owner' ? initialRoute.target : ''
+  );
   const [guestLock, setGuestLock] = useState<boolean>(initialRoute.guestLock);
   const [guestPreviewHidden, setGuestPreviewHidden] = useState<boolean>(false);
   const [simulatorOpen, setSimulatorOpen] = useState<boolean>(false);
@@ -64,6 +73,10 @@ export function App() {
         if (foundCard?.venueId) setActiveVenueId(foundCard.venueId);
       } else if (parsed.view === 'editor') {
         setActiveVenueId(parsed.target);
+      } else if (parsed.view === 'owner') {
+        setOwnerTokenParam(parsed.target);
+        const byToken = studio.venues.find((v) => v.ownerToken === parsed.target);
+        setActiveVenueId(byToken?.id || '');
       }
     };
     window.addEventListener('hashchange', syncFromHash);
@@ -77,6 +90,10 @@ export function App() {
 
       if (nextView === 'admin') {
         window.location.hash = '#/admin';
+      } else if (nextView === 'owner') {
+        const token = target || ownerTokenParam;
+        setOwnerTokenParam(token);
+        window.location.hash = `#/owner/${token}`;
       } else if (nextView === 'editor') {
         const vId = target || activeVenueId || studio.venues[0]?.id || '';
         setActiveVenueId(vId);
@@ -90,8 +107,16 @@ export function App() {
       }
       window.scrollTo({ top: 0, behavior: 'smooth' });
     },
-    [activeCardSlug, activeVenueId, studio.cards, studio.venues]
+    [activeCardSlug, activeVenueId, ownerTokenParam, studio.cards, studio.venues]
   );
+
+  const openGuestCard = useCallback((slug: string) => {
+    setView('card');
+    setActiveCardSlug(slug);
+    setGuestLock(true);
+    window.location.hash = `#/c/${slug}?guest=1`;
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, []);
 
   const activeCard = useMemo(
     () => studio.cards.find((c) => c.slug === activeCardSlug) || null,
@@ -113,9 +138,23 @@ export function App() {
     return studio.cards.filter((c) => c.venueId === editorVenue.id);
   }, [studio.cards, editorVenue]);
 
+  const ownerVenue = useMemo(
+    () => studio.venues.find((v) => v.ownerToken === ownerTokenParam) || null,
+    [studio.venues, ownerTokenParam]
+  );
+
+  const ownerBoundCards = useMemo(() => {
+    if (!ownerVenue) return [];
+    return studio.cards.filter((c) => c.venueId === ownerVenue.id);
+  }, [studio.cards, ownerVenue]);
+
   useEffect(() => {
     if (view === 'admin') {
-      document.title = 'Кабинет карт — MoonWeb lab';
+      document.title = 'Суперадмин: все заведения — MoonWeb lab';
+    } else if (view === 'owner' && ownerVenue) {
+      document.title = `Кабинет: ${ownerVenue.name}`;
+    } else if (view === 'owner') {
+      document.title = 'Доступ ограничен — MoonWeb lab';
     } else if (view === 'editor' && editorVenue) {
       document.title = `Настройка: ${editorVenue.name} — MoonWeb lab`;
     } else if (activeVenueForCard) {
@@ -123,7 +162,7 @@ export function App() {
     } else {
       document.title = 'MoonWeb lab — Умная NFC-визитка';
     }
-  }, [view, editorVenue, activeVenueForCard]);
+  }, [view, editorVenue, activeVenueForCard, ownerVenue]);
 
   const handleSelectVenueDemo = useCallback(
     (venueId: string) => {
@@ -144,6 +183,20 @@ export function App() {
       venues: prev.venues.map((v) => (v.id === updated.id ? updated : v)),
     }));
   }, []);
+
+  const handleRotateOwnerToken = useCallback(
+    (venueId: string) => {
+      const nextToken = generateOwnerToken();
+      setStudio((prev) => ({
+        ...prev,
+        venues: prev.venues.map((v) =>
+          v.id === venueId ? { ...v, ownerToken: nextToken } : v
+        ),
+      }));
+      notify('Создана новая ссылка доступа для владельца (старая отозвана)');
+    },
+    [notify]
+  );
 
   const handleCompleteNfcTap = useCallback(
     (slug: string) => {
@@ -219,6 +272,9 @@ export function App() {
     notify('Демо-данные восстановлены');
   }, [notify]);
 
+  // Never show global multi-venue StudioDock inside guestLock OR inside isolated Owner Portal
+  const showGlobalStudioDock = !guestLock && view !== 'owner';
+
   return (
     <MotionConfig reducedMotion="user">
       <div className="min-h-dvh bg-[#08080C] text-moon-text">
@@ -243,7 +299,6 @@ export function App() {
             </motion.div>
           )}
 
-          {/* Unassigned / Spare Card Screen */}
           {view === 'card' && activeCard && !activeVenueForCard && (
             <motion.div
               key={`view-spare-${activeCard.slug}`}
@@ -275,7 +330,6 @@ export function App() {
             </motion.div>
           )}
 
-          {/* 404 Unknown Card Fallback */}
           {view === 'card' && !activeCard && (
             <motion.div
               key="view-not-found"
@@ -315,6 +369,7 @@ export function App() {
                 cards={studio.cards}
                 onOpenCard={(slug) => navigate('card', slug)}
                 onEditVenue={(venueId) => navigate('editor', venueId)}
+                onOpenOwnerPortal={(token) => navigate('owner', token)}
                 onSimulateCard={(slug) => {
                   setActiveCardSlug(slug);
                   setSimulatorOpen(true);
@@ -344,6 +399,8 @@ export function App() {
                   onUpdateVenue={handleUpdateVenue}
                   onUpdateCardLabel={handleUpdateCardLabel}
                   onIssueBatchCards={handleIssueBatchCards}
+                  onRotateOwnerToken={handleRotateOwnerToken}
+                  onOpenOwnerPortal={(token) => navigate('owner', token)}
                   onOpenFullPreview={(slug) => navigate('card', slug)}
                   onNotify={notify}
                 />
@@ -362,9 +419,42 @@ export function App() {
               )}
             </motion.div>
           )}
+
+          {view === 'owner' && (
+            <motion.div
+              key={`view-owner-${ownerTokenParam}`}
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0 }}
+              transition={transitions.smooth}
+            >
+              {ownerVenue ? (
+                <OwnerPortal
+                  venue={ownerVenue}
+                  boundCards={ownerBoundCards}
+                  onUpdateVenue={handleUpdateVenue}
+                  onUpdateCardLabel={handleUpdateCardLabel}
+                  onOpenGuestCard={openGuestCard}
+                  onNotify={notify}
+                />
+              ) : (
+                <div className="flex min-h-dvh flex-col items-center justify-center px-6 text-center">
+                  <div className="flex h-14 w-14 items-center justify-center rounded-2xl border border-red-400/25 bg-red-500/10 text-red-300">
+                    <Lock className="h-6 w-6" />
+                  </div>
+                  <h1 className="mt-4 font-display text-xl font-bold text-white">
+                    Нет доступа к кабинету
+                  </h1>
+                  <p className="mt-1.5 max-w-xs text-sm text-moon-muted">
+                    Ссылка недействительна или ключ доступа был обновлён администратором MoonWeb lab.
+                  </p>
+                </div>
+              )}
+            </motion.div>
+          )}
         </AnimatePresence>
 
-        {!guestLock && (
+        {showGlobalStudioDock && (
           <StudioDock
             currentView={view}
             venues={studio.venues}

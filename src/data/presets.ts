@@ -442,6 +442,7 @@ export const NICHE_PRESETS: Record<NicheKey, NichePresetTemplate> = {
 export const INITIAL_VENUES: VenueProfile[] = [
   {
     id: 'venue-mesto',
+    ownerToken: 'mwl_mesto_8f2a9c4e',
     niche: 'cafe',
     name: 'Кофейня «Место»',
     tagline: 'Авторский спешелти кофе, круассаны и завтраки весь день',
@@ -594,6 +595,7 @@ export const INITIAL_VENUES: VenueProfile[] = [
   },
   {
     id: 'venue-north',
+    ownerToken: 'mwl_north_3b7d1e5a',
     niche: 'barber',
     name: 'Барбершоп «NORTH»',
     tagline: 'Мужские стрижки, моделирование бороды и правильная атмосфера',
@@ -709,6 +711,7 @@ export const INITIAL_VENUES: VenueProfile[] = [
   },
   {
     id: 'venue-botanica',
+    ownerToken: 'mwl_botanica_6c9a2d1f',
     niche: 'bistro',
     name: 'Бистро «BOTANICA»',
     tagline: 'Зелёная кухня, боулы, свежая паста и авторские лимонады',
@@ -809,6 +812,7 @@ export const INITIAL_VENUES: VenueProfile[] = [
   },
   {
     id: 'venue-aura',
+    ownerToken: 'mwl_aura_4e8b7a3c',
     niche: 'beauty',
     name: 'Бьюти-студия «AURA»',
     tagline: 'Эстетика волос, уходовые ритуалы, брови и вечерние укладки',

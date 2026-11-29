@@ -9,6 +9,23 @@ import {
 
 const STORAGE_KEY = 'moonweb_tap_studio_v2';
 
+export function generateOwnerToken(): string {
+  const alphabet = 'abcdefghijklmnopqrstuvwxyz0123456789';
+  const bytes = new Uint8Array(12);
+  if (typeof window !== 'undefined' && window.crypto?.getRandomValues) {
+    window.crypto.getRandomValues(bytes);
+  } else {
+    for (let i = 0; i < bytes.length; i += 1) {
+      bytes[i] = Math.floor(Math.random() * 256);
+    }
+  }
+  let suffix = '';
+  for (let i = 0; i < bytes.length; i += 1) {
+    suffix += alphabet[bytes[i] % alphabet.length];
+  }
+  return `mwl_${suffix}`;
+}
+
 export function loadStudioState(): StudioState {
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
@@ -23,8 +40,17 @@ export function loadStudioState(): StudioState {
     ) {
       return INITIAL_STUDIO_STATE;
     }
+
+    const venuesWithTokens = parsed.venues.map((v, idx) => ({
+      ...v,
+      ownerToken:
+        typeof v.ownerToken === 'string' && v.ownerToken.trim().length > 0
+          ? v.ownerToken
+          : INITIAL_STUDIO_STATE.venues[idx]?.ownerToken || generateOwnerToken(),
+    }));
+
     return {
-      venues: parsed.venues,
+      venues: venuesWithTokens,
       cards: parsed.cards,
     };
   } catch {
@@ -104,6 +130,7 @@ export function createNewVenueWithCards(
 
   const venue: VenueProfile = {
     id: venueId,
+    ownerToken: generateOwnerToken(),
     niche,
     name: `Новое заведение #${venueNum}`,
     tagline: 'Уютная атмосфера, сервис и удобные ссылки в одно касание',
@@ -149,7 +176,7 @@ export function createNewVenueWithCards(
 
 export interface ParsedRoute {
   view: AppView;
-  target: string; // card slug for 'card', venueId (or card slug) for 'editor'
+  target: string; // card slug for 'card', venueId for 'editor', ownerToken for 'owner'
   guestLock: boolean;
 }
 
@@ -162,6 +189,11 @@ export function parseHashRoute(state: StudioState): ParsedRoute {
 
   if (cleanHash === 'admin') {
     return { view: 'admin', target: defaultCardSlug, guestLock: false };
+  }
+
+  if (cleanHash.startsWith('owner/')) {
+    const token = cleanHash.slice(6).trim();
+    return { view: 'owner', target: token, guestLock: false };
   }
 
   if (cleanHash.startsWith('edit/')) {
@@ -192,4 +224,9 @@ export function parseHashRoute(state: StudioState): ParsedRoute {
 export function buildCardShareUrl(slug: string, guestOnly = false): string {
   const base = `${window.location.origin}${window.location.pathname}`;
   return guestOnly ? `${base}#/c/${slug}?guest=1` : `${base}#/c/${slug}`;
+}
+
+export function buildOwnerPortalUrl(ownerToken: string): string {
+  const base = `${window.location.origin}${window.location.pathname}`;
+  return `${base}#/owner/${ownerToken}`;
 }

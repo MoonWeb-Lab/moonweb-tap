@@ -101,7 +101,33 @@ test.describe('MoonWeb lab NFC Hub E2E (Niche Customization & Full Button Contro
     expect(previewBox).not.toBeNull();
     expect((previewBox?.x ?? 0) + (previewBox?.width ?? 999)).toBeLessThanOrEqual(375);
 
-    // 5. Guest lock & 404
+    // 5. Superadmin opens Owner Portal & verifies complete single-venue isolation
+    await page.goto('/#/owner/mwl_north_3b7d1e5a');
+    await expect(page.getByRole('heading', { name: 'Барбершоп «NORTH»' })).toBeVisible();
+    await expect(page.getByText('Личный кабинет')).toBeVisible();
+    await expect(page.getByText('#0002')).toBeVisible();
+    // Other cafes & global dock must NOT appear in Owner Portal
+    await expect(page.getByText('Кофейня «Место»')).toBeHidden();
+    await expect(page.getByText('BOTANICA')).toBeHidden();
+    await expect(page.getByText('#0001')).toBeHidden();
+    await expect(page.getByRole('navigation', { name: /Навигация демонстрации/i })).toBeHidden();
+    await expect(page.getByRole('navigation', { name: /Навигация кабинета владельца/i })).toBeVisible();
+    await page.screenshot({ path: 'qa-screenshots/13-owner-portal-cards.png' });
+
+    // Owner Editor hides superadmin blocks & "+10 карт"
+    await page.getByRole('navigation', { name: /Навигация кабинета владельца/i })
+      .getByRole('button', { name: 'Редактор' })
+      .click();
+    await expect(page.getByRole('heading', { name: /4\. Услуги и прайс-лист/i })).toBeVisible();
+    await expect(page.getByText('Доступ в личный кабинет владельца')).toBeHidden();
+    await expect(page.getByRole('button', { name: '+10 карт' })).toBeHidden();
+    await expect(page.getByRole('button', { name: 'С панелью демо' })).toBeHidden();
+
+    // Invalid owner token shows access denied with no admin link
+    await page.goto('/#/owner/wrong_secret_token');
+    await expect(page.getByRole('heading', { name: 'Нет доступа к кабинету' })).toBeVisible();
+
+    // 6. Guest lock & 404
     await page.goto('/#/c/0002?guest=1');
     await expect(page.getByRole('heading', { name: 'Барбершоп «NORTH»' })).toBeVisible();
     await expect(page.getByRole('navigation', { name: /Навигация демонстрации/i })).toBeHidden();

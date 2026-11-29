@@ -67,6 +67,7 @@ export interface ReviewLinks {
 
 export interface VenueProfile {
   id: string;
+  ownerToken: string;
   niche: NicheKey;
   name: string;
   tagline: string;
@@ -102,7 +103,7 @@ export interface StudioState {
   cards: PhysicalCard[];
 }
 
-export type AppView = 'card' | 'admin' | 'editor';
+export type AppView = 'card' | 'admin' | 'editor' | 'owner';
 
 export interface NicheThumbOption {
   label: string;

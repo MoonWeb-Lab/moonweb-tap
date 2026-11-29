@@ -5,9 +5,11 @@ import {
   Check,
   Copy,
   ImagePlus,
+  KeyRound,
   Nfc,
   Palette,
   Plus,
+  RefreshCw,
   Sparkles,
   Wifi,
   X,
@@ -16,7 +18,11 @@ import { COLOR_SWATCHES, NICHE_PRESETS } from '../../data/presets';
 import { copyTextToClipboard } from '../../lib/clipboard';
 import { getContrastText, hexToRgba } from '../../lib/color';
 import { resizeImageFile } from '../../lib/image';
-import { buildCardShareUrl, computeInitials } from '../../lib/storage';
+import {
+  buildCardShareUrl,
+  buildOwnerPortalUrl,
+  computeInitials,
+} from '../../lib/storage';
 import {
   ActionBlock,
   BlockKind,
@@ -35,9 +41,12 @@ import { NfcLinkBox } from './NfcLinkBox';
 interface CardEditorProps {
   venue: VenueProfile;
   boundCards: PhysicalCard[];
+  isOwnerMode?: boolean;
   onUpdateVenue: (updated: VenueProfile) => void;
   onUpdateCardLabel: (cardId: string, label: string) => void;
   onIssueBatchCards: (venueId: string, count: number) => void;
+  onRotateOwnerToken?: (venueId: string) => void;
+  onOpenOwnerPortal?: (ownerToken: string) => void;
   onOpenFullPreview: (cardSlug: string) => void;
   onNotify: (msg: string) => void;
 }
@@ -73,9 +82,12 @@ const LINK_BLOCK_KINDS: BlockKind[] = [
 export function CardEditor({
   venue,
   boundCards,
+  isOwnerMode = false,
   onUpdateVenue,
   onUpdateCardLabel,
   onIssueBatchCards,
+  onRotateOwnerToken,
+  onOpenOwnerPortal,
   onOpenFullPreview,
   onNotify,
 }: CardEditorProps) {
@@ -177,43 +189,56 @@ export function CardEditor({
     onNotify(`Ссылка гостя #${slug} скопирована`);
   };
 
-  return (
-    <div className="min-h-dvh bg-[#08080C] px-4 pb-32 pt-safe text-moon-text sm:px-6 sm:pt-6">
-      <div className="mx-auto max-w-6xl">
-        {/* Top Studio Bar */}
-        <header className="flex flex-wrap items-center justify-between gap-3 pt-2">
-          <div className="flex items-center gap-2.5">
-            <MoonLogo size={32} accent={venue.accentColor} />
-            <div>
-              <div className="flex flex-wrap items-center gap-2">
-                <h1 className="font-display text-base font-extrabold text-white sm:text-lg">
-                  Настройка: {venue.name}
-                </h1>
-                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-300">
-                  <Check className="h-3 w-3" />
-                  Ниша: {nichePreset.shortLabel}
-                </span>
-              </div>
-              <p className="text-[11px] text-moon-muted">
-                Изменения обновляют сразу {boundCards.length} привязанных NFC-карт
-              </p>
-            </div>
-          </div>
+  const ownerPortalUrl = buildOwnerPortalUrl(venue.ownerToken);
 
-          <button
-            type="button"
-            onClick={() => onOpenFullPreview(primaryCard.slug)}
-            className="flex min-h-[40px] items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold text-[#09090D]"
-            style={{ backgroundColor: venue.accentColor }}
-          >
-            <span>Открыть визитку</span>
-            <ArrowUpRight className="h-3.5 w-3.5" />
-          </button>
-        </header>
+  const copyOwnerAccess = async () => {
+    await copyTextToClipboard(ownerPortalUrl);
+    onNotify(`Ссылка кабинета владельца для «${venue.name}» скопирована`);
+  };
+
+  return (
+    <div
+      className={`${
+        isOwnerMode ? 'pb-28 pt-2' : 'min-h-dvh bg-[#08080C] px-4 pb-32 pt-safe sm:px-6 sm:pt-6'
+      } text-moon-text`}
+    >
+      <div className="mx-auto max-w-6xl">
+        {/* Top Studio Bar (Superadmin mode only; OwnerPortal renders its own header) */}
+        {!isOwnerMode && (
+          <header className="flex flex-wrap items-center justify-between gap-3 pt-2">
+            <div className="flex items-center gap-2.5">
+              <MoonLogo size={32} accent={venue.accentColor} />
+              <div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <h1 className="font-display text-base font-extrabold text-white sm:text-lg">
+                    Настройка: {venue.name}
+                  </h1>
+                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-300">
+                    <Check className="h-3 w-3" />
+                    Ниша: {nichePreset.shortLabel}
+                  </span>
+                </div>
+                <p className="text-[11px] text-moon-muted">
+                  Изменения обновляют сразу {boundCards.length} привязанных NFC-карт
+                </p>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => onOpenFullPreview(primaryCard.slug)}
+              className="flex min-h-[40px] items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold text-[#09090D]"
+              style={{ backgroundColor: venue.accentColor }}
+            >
+              <span>Открыть визитку</span>
+              <ArrowUpRight className="h-3.5 w-3.5" />
+            </button>
+          </header>
+        )}
 
         {/* Mobile Mode Switcher */}
         <div className="sticky top-2 z-40 mt-4 flex justify-center lg:hidden">
-          <LayoutGroup id="editor-mobile-tabs">
+          <LayoutGroup id={`editor-mobile-tabs-${isOwnerMode ? 'owner' : 'admin'}`}>
             <div className="inline-flex rounded-full border border-white/12 bg-[#12121A]/95 p-1 shadow-dock backdrop-blur-xl">
               {[
                 { key: 'edit' as const, label: 'Редактор' },
@@ -232,7 +257,7 @@ export function CardEditor({
                   >
                     {isActive && (
                       <motion.span
-                        layoutId="editorTabPill"
+                        layoutId={`editorTabPill-${isOwnerMode ? 'owner' : 'admin'}`}
                         transition={{ type: 'tween', duration: 0.18, ease: 'easeOut' }}
                         className="absolute inset-0 rounded-full"
                         style={{ backgroundColor: venue.accentColor }}
@@ -255,9 +280,74 @@ export function CardEditor({
               venueName={venue.name}
               accentColor={venue.accentColor}
               boundCards={boundCards}
+              isOwnerMode={isOwnerMode}
               onCreateFirstCard={() => onIssueBatchCards(venue.id, 1)}
               onNotify={onNotify}
             />
+
+            {/* Owner Portal Access Box (Superadmin only) */}
+            {!isOwnerMode && (
+              <section className="rounded-[22px] border border-emerald-400/25 bg-[#111516] p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-400/15 text-emerald-300">
+                      <KeyRound className="h-4 w-4" />
+                    </div>
+                    <div>
+                      <h2 className="font-display text-sm font-bold text-white">
+                        Доступ в личный кабинет владельца
+                      </h2>
+                      <p className="text-[11px] text-moon-muted">
+                        По этой ссылке владелец видит только «{venue.name}» и свои карты — без
+                        других заведений
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center">
+                  <button
+                    type="button"
+                    onClick={copyOwnerAccess}
+                    data-testid="owner-portal-url-box"
+                    className="min-w-0 flex-1 select-none overflow-hidden rounded-xl border border-white/10 bg-[#090B0C] px-3 py-2.5 text-left font-mono text-[11px] text-emerald-200 transition-colors hover:border-emerald-400/40 break-all"
+                  >
+                    {ownerPortalUrl}
+                  </button>
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={copyOwnerAccess}
+                      className="flex min-h-[38px] items-center gap-1.5 rounded-xl bg-emerald-400 px-3 py-2 text-xs font-bold text-[#09090D]"
+                    >
+                      <Copy className="h-3.5 w-3.5" />
+                      <span>Скопировать доступ</span>
+                    </button>
+                    {onOpenOwnerPortal && (
+                      <button
+                        type="button"
+                        onClick={() => onOpenOwnerPortal(venue.ownerToken)}
+                        className="flex min-h-[38px] items-center gap-1 rounded-xl border border-white/12 bg-white/[0.05] px-3 py-2 text-xs font-semibold text-white hover:bg-white/10"
+                      >
+                        <span>Открыть</span>
+                        <ArrowUpRight className="h-3.5 w-3.5" />
+                      </button>
+                    )}
+                    {onRotateOwnerToken && (
+                      <button
+                        type="button"
+                        onClick={() => onRotateOwnerToken(venue.id)}
+                        title="Сменить секретную ссылку (отозвать старую)"
+                        aria-label="Сменить ключ доступа владельца"
+                        className="flex min-h-[38px] items-center gap-1 rounded-xl border border-white/12 bg-white/[0.04] px-2.5 py-2 text-xs text-moon-muted hover:text-white"
+                      >
+                        <RefreshCw className="h-3.5 w-3.5" />
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </section>
+            )}
 
             {/* Step 1: Niche & Colors */}
             <section className="rounded-[22px] border border-white/10 bg-[#12121A] p-4">
@@ -605,7 +695,7 @@ export function CardEditor({
               </div>
             </section>
 
-            {/* Step 6: Multi-Card Manager */}
+            {/* Step 6: Cards of THIS venue only */}
             <section className="rounded-[22px] border border-white/10 bg-[#12121A] p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
@@ -615,23 +705,26 @@ export function CardEditor({
                   </h2>
                 </div>
 
-                <div className="flex items-center gap-1.5">
-                  {[1, 5, 10].map((cnt) => (
-                    <button
-                      key={cnt}
-                      type="button"
-                      onClick={() => onIssueBatchCards(venue.id, cnt)}
-                      className="rounded-lg border border-white/12 bg-white/[0.05] px-2.5 py-1.5 text-[11px] font-bold text-white transition-colors hover:bg-white/15"
-                    >
-                      +{cnt} {cnt === 1 ? 'карта' : 'карт'}
-                    </button>
-                  ))}
-                </div>
+                {!isOwnerMode && (
+                  <div className="flex items-center gap-1.5">
+                    {[1, 5, 10].map((cnt) => (
+                      <button
+                        key={cnt}
+                        type="button"
+                        onClick={() => onIssueBatchCards(venue.id, cnt)}
+                        className="rounded-lg border border-white/12 bg-white/[0.05] px-2.5 py-1.5 text-[11px] font-bold text-white transition-colors hover:bg-white/15"
+                      >
+                        +{cnt} {cnt === 1 ? 'карта' : 'карт'}
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
 
               <p className="mt-1.5 text-xs text-moon-muted">
-                Если заведению нужно 10 карт (на каждый столик или рабочее место), нажмите «+10
-                карт» — все они обновятся из этого одного профиля.
+                {isOwnerMode
+                  ? 'Здесь только ваши карты: можно переименовать подписи столиков или скопировать ссылки. Для выпуска новых карт обратитесь в MoonWeb lab.'
+                  : 'Если заведению нужно 10 карт (на каждый столик или рабочее место), нажмите «+10 карт» — все они обновятся из этого одного профиля.'}
               </p>
 
               <div className="mt-3 space-y-2">

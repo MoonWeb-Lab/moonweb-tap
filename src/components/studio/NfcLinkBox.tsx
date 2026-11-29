@@ -10,6 +10,7 @@ interface NfcLinkBoxProps {
   venueName: string;
   accentColor: string;
   boundCards: PhysicalCard[];
+  isOwnerMode?: boolean;
   onCreateFirstCard: () => void;
   onNotify: (msg: string) => void;
 }
@@ -18,6 +19,7 @@ export function NfcLinkBox({
   venueName,
   accentColor,
   boundCards,
+  isOwnerMode = false,
   onCreateFirstCard,
   onNotify,
 }: NfcLinkBoxProps) {
@@ -33,7 +35,8 @@ export function NfcLinkBox({
   }, [boundCards, selectedCardId]);
 
   const activeCard = boundCards.find((c) => c.id === selectedCardId) || boundCards[0] || null;
-  const nfcUrl = activeCard ? buildCardShareUrl(activeCard.slug, guestOnly) : '';
+  const effectiveGuestOnly = isOwnerMode ? true : guestOnly;
+  const nfcUrl = activeCard ? buildCardShareUrl(activeCard.slug, effectiveGuestOnly) : '';
   const contrastText = getContrastText(accentColor);
 
   const copyLink = async () => {
@@ -73,32 +76,34 @@ export function NfcLinkBox({
           </div>
         </div>
 
-        <div className="inline-flex rounded-xl border border-white/10 bg-[#0B0B10] p-0.5 text-[11px] font-semibold">
-          <button
-            type="button"
-            onClick={() => setGuestOnly(true)}
-            className="rounded-lg px-2.5 py-1 transition-colors"
-            style={
-              guestOnly
-                ? { backgroundColor: accentColor, color: contrastText }
-                : { color: '#9C9CAE' }
-            }
-          >
-            Для гостя
-          </button>
-          <button
-            type="button"
-            onClick={() => setGuestOnly(false)}
-            className="rounded-lg px-2.5 py-1 transition-colors"
-            style={
-              !guestOnly
-                ? { backgroundColor: accentColor, color: contrastText }
-                : { color: '#9C9CAE' }
-            }
-          >
-            С панелью демо
-          </button>
-        </div>
+        {!isOwnerMode && (
+          <div className="inline-flex rounded-xl border border-white/10 bg-[#0B0B10] p-0.5 text-[11px] font-semibold">
+            <button
+              type="button"
+              onClick={() => setGuestOnly(true)}
+              className="rounded-lg px-2.5 py-1 transition-colors"
+              style={
+                guestOnly
+                  ? { backgroundColor: accentColor, color: contrastText }
+                  : { color: '#9C9CAE' }
+              }
+            >
+              Для гостя
+            </button>
+            <button
+              type="button"
+              onClick={() => setGuestOnly(false)}
+              className="rounded-lg px-2.5 py-1 transition-colors"
+              style={
+                !guestOnly
+                  ? { backgroundColor: accentColor, color: contrastText }
+                  : { color: '#9C9CAE' }
+              }
+            >
+              С панелью демо
+            </button>
+          </div>
+        )}
       </div>
 
       {activeCard ? (
@@ -186,17 +191,21 @@ export function NfcLinkBox({
       ) : (
         <div className="mt-3 flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-[#0B0B10] p-3">
           <span className="text-xs text-moon-muted">
-            У этого заведения пока нет выпущенных NFC-карт.
+            {isOwnerMode
+              ? 'К вашему заведению пока не привязана NFC-карта. Обратитесь в MoonWeb lab.'
+              : 'У этого заведения пока нет выпущенных NFC-карт.'}
           </span>
-          <button
-            type="button"
-            onClick={onCreateFirstCard}
-            className="inline-flex shrink-0 items-center gap-1 rounded-xl px-3 py-2 text-xs font-bold text-[#09090D]"
-            style={{ backgroundColor: accentColor }}
-          >
-            <Plus className="h-3.5 w-3.5" />
-            <span>Выпустить карту</span>
-          </button>
+          {!isOwnerMode && (
+            <button
+              type="button"
+              onClick={onCreateFirstCard}
+              className="inline-flex shrink-0 items-center gap-1 rounded-xl px-3 py-2 text-xs font-bold text-[#09090D]"
+              style={{ backgroundColor: accentColor }}
+            >
+              <Plus className="h-3.5 w-3.5" />
+              <span>Выпустить карту</span>
+            </button>
+          )}
         </div>
       )}
     </section>
