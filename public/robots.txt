@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://moonweb-lab.github.io/moonweb-tap/sitemap.xml
