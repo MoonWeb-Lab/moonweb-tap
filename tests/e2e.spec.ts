@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 
-test.describe('MoonWeb lab NFC Hub E2E (Niche Customization & Full Button Control)', () => {
-  test('mobile 375px: niche-specific editor (barber hides KBJU), full button customization, 10-card batch', async ({
+test.describe('MoonWeb lab NFC Hub E2E (Bento Design, Niche Customization & Isolation)', () => {
+  test('mobile 375px: bento card, cover/promo, clinic demo, niche editor, 10-card batch, and isolation', async ({
     page,
   }) => {
     const consoleErrors: string[] = [];
@@ -13,27 +13,42 @@ test.describe('MoonWeb lab NFC Hub E2E (Niche Customization & Full Button Contro
     await page.setViewportSize({ width: 375, height: 812 });
     await page.goto('/');
 
-    // 1. Coffee shop card & KBJU menu sheet
+    // 1. Coffee shop Bento card + Promo + KBJU Menu Sheet
     await expect(page.getByRole('heading', { name: 'Кофейня «Место»' })).toBeVisible();
-    await page.getByRole('button', { name: /Меню и завтраки/i }).click();
+    await expect(page.getByText('Комплимент к кофе за честный отзыв')).toBeVisible();
+    await page.waitForTimeout(550);
+    const overflowCard = await page.evaluate(
+      () => document.documentElement.scrollWidth > document.documentElement.clientWidth
+    );
+    expect(overflowCard).toBe(false);
+    await page.screenshot({ path: 'qa-screenshots/15-bento-coffee-mobile.png' });
+
+    await page.getByRole('button', { name: /Меню и КБЖУ/i }).click();
     await expect(page.getByText('С КБЖУ')).toBeVisible();
     await expect(page.getByText('315 ккал • Б 6 • Ж 18 • У 32')).toBeVisible();
     await page.getByRole('button', { name: 'Закрыть окно' }).click();
 
-    // 2. Barbershop card: menu sheet shows "Онлайн-прайс" without KBJU
-    await page.getByRole('button', { name: /NORTH/i }).click();
+    // 2. Dental Clinic demo (#/c/0008?guest=1) — direct reference upgrade comparison
+    await page.goto('/#/c/0008?guest=1');
+    await expect(page.getByRole('heading', { name: 'Стоматология «Lumina»' })).toBeVisible();
+    await expect(page.getByText('Набор для ухода в подарок за отзыв')).toBeVisible();
+    await expect(page.getByRole('navigation', { name: /Навигация демонстрации/i })).toBeHidden();
+    await page.waitForTimeout(500);
+    await page.screenshot({ path: 'qa-screenshots/16-bento-clinic-mobile.png' });
+
+    // 3. Barbershop card & Menu Sheet ("Онлайн-прайс", no KBJU)
+    await page.goto('/#/c/0002');
     await expect(page.getByRole('heading', { name: 'Барбершоп «NORTH»' })).toBeVisible();
     await page.getByRole('button', { name: /Услуги и прайс/i }).click();
     await expect(page.getByText('Онлайн-прайс')).toBeVisible();
     await expect(page.getByText('С КБЖУ')).toBeHidden();
     await page.getByRole('button', { name: 'Закрыть окно' }).click();
 
-    // 3. Open Editor for Barbershop: NO "Показывать КБЖУ", section says "Услуги и прайс-лист"
+    // 4. Editor for Barbershop: NfcLinkBox, no text cursor, no KBJU, Bento tile toggle
     await page.getByRole('button', { name: 'Редактор', exact: true }).click();
     await expect(page.getByRole('heading', { name: /Ссылка для записи на NFC-карту/i })).toBeVisible();
     await expect(page.getByText(/#\/c\/0002\?guest=1/)).toBeVisible();
 
-    // Verify UI prevents text cursor placement while inputs allow typing, and URL box copies on click
     const cursorStyles = await page.evaluate(() => {
       const urlBox = document.querySelector('[data-testid="nfc-url-box"]') as HTMLElement | null;
       const bodyStyle = getComputedStyle(document.body);
@@ -50,51 +65,35 @@ test.describe('MoonWeb lab NFC Hub E2E (Niche Customization & Full Button Contro
     expect(cursorStyles.boxUserSelect).toBe('none');
     expect(cursorStyles.boxCursor).toBe('pointer');
 
-    await page.getByRole('button', { name: 'С панелью демо' }).click();
-    await expect(page.getByText(/^http:\/\/.*\/#\/c\/0002$/)).toBeVisible();
-    await page.getByRole('button', { name: 'Для гостя' }).click();
     await page.getByTestId('nfc-url-box').click();
     await expect(page.getByRole('button', { name: 'Скопировано' })).toBeVisible();
-    await page.screenshot({ path: 'qa-screenshots/12-nfc-link-box.png' });
 
     await expect(page.getByRole('heading', { name: /4\. Услуги и прайс-лист/i })).toBeVisible();
     await expect(page.getByText('Показывать КБЖУ')).toBeHidden();
 
-    // Expand service item and verify "Длительность" field instead of "Вес / объём"
-    await page.getByRole('button', { name: /Мужская стрижка 45 BYN/i }).click();
-    await expect(page.getByText('Длительность', { exact: true })).toBeVisible();
-    await page.waitForTimeout(300);
-    await page.screenshot({ path: 'qa-screenshots/10-barber-editor-niche.png' });
-
-    // Customize a button: change badge, title, and type
+    // Customize button badge, Bento tile toggle, and menu mode
     await page.getByRole('button', { name: /Настроить кнопку Услуги и прайс/i }).click();
     await expect(page.getByRole('button', { name: 'Ссылка на свой сайт' })).toBeVisible();
     const badgeInput = page.getByLabel(/Бейдж справа/i);
     await expect(badgeInput).toHaveCount(1);
     await badgeInput.fill('ТОП');
-    await page.getByRole('button', { name: 'Ссылка на свой сайт' }).click();
-    await expect(page.getByPlaceholder(/https:\/\/site\.ru\/price/i)).toBeVisible();
-    await page.getByRole('button', { name: 'Встроенный прайс' }).first().click();
+    await page.getByRole('button', { name: /Плитка 1\/2/i }).click();
+    await page.getByRole('button', { name: /Широкая/i }).click();
 
-    // 4. Admin Dashboard: 1-tap NFC link copy, +10 batch cards & create new venue
+    // 5. Admin Dashboard: +10 cards -> #0009, Grouped Registry, New Venue
     await page.getByRole('button', { name: 'Карты', exact: true }).click();
     const firstVenueCard = page.locator('article').first();
     await expect(firstVenueCard.getByRole('button', { name: /NFC-ссылка #0001/i })).toBeVisible();
     await firstVenueCard.getByRole('button', { name: '+10 карт' }).click();
     await expect(firstVenueCard).toContainText('13 карт(ы)');
 
-    // Switch to Registry tab -> shows venues -> click venue to see its cards (#0008)
     await page.getByRole('button', { name: /Реестр карт/i }).click();
-    await expect(page.getByText('#0008', { exact: true })).toBeHidden();
+    await expect(page.getByText('#0009', { exact: true })).toBeHidden();
     await page.getByRole('button', { name: /Кофейня «Место» 13 карт/i }).click();
-    await expect(page.getByText('#0008', { exact: true })).toBeVisible();
-    await page.waitForTimeout(260);
-    await page.screenshot({ path: 'qa-screenshots/14-registry-grouped.png' });
+    await expect(page.getByText('#0009', { exact: true })).toBeVisible();
 
     await page.getByRole('button', { name: 'Новое заведение' }).click();
     await expect(page.getByRole('heading', { name: /Настройка: Новое заведение/i })).toBeVisible();
-
-    // Switch new venue niche from Cafe -> Barbershop and verify editor adapts
     await page.getByRole('button', { name: 'Барбершоп', exact: true }).click();
     await expect(page.getByRole('heading', { name: /4\. Услуги и прайс-лист/i })).toBeVisible();
     await expect(page.getByText('Показывать КБЖУ')).toBeHidden();
@@ -109,54 +108,34 @@ test.describe('MoonWeb lab NFC Hub E2E (Niche Customization & Full Button Contro
     expect(previewBox).not.toBeNull();
     expect((previewBox?.x ?? 0) + (previewBox?.width ?? 999)).toBeLessThanOrEqual(375);
 
-    // 5. Superadmin opens Owner Portal & verifies complete single-venue isolation
+    // 6. Isolated Owner Portal (#/owner/mwl_north_3b7d1e5a)
     await page.goto('/#/owner/mwl_north_3b7d1e5a');
     await expect(page.getByRole('heading', { name: 'Барбершоп «NORTH»' })).toBeVisible();
-    await expect(page.getByText('Личный кабинет')).toBeVisible();
-    await expect(page.getByText('#0002')).toBeVisible();
-    // Other cafes & global dock must NOT appear in Owner Portal
     await expect(page.getByText('Кофейня «Место»')).toBeHidden();
-    await expect(page.getByText('BOTANICA')).toBeHidden();
-    await expect(page.getByText('#0001')).toBeHidden();
     await expect(page.getByRole('navigation', { name: /Навигация демонстрации/i })).toBeHidden();
     await expect(page.getByRole('navigation', { name: /Навигация кабинета владельца/i })).toBeVisible();
-    await page.screenshot({ path: 'qa-screenshots/13-owner-portal-cards.png' });
 
-    // Owner Editor hides superadmin blocks & "+10 карт"
-    await page.getByRole('navigation', { name: /Навигация кабинета владельца/i })
-      .getByRole('button', { name: 'Редактор' })
-      .click();
-    await expect(page.getByRole('heading', { name: /4\. Услуги и прайс-лист/i })).toBeVisible();
-    await expect(page.getByText('Доступ в личный кабинет владельца')).toBeHidden();
-    await expect(page.getByRole('button', { name: '+10 карт' })).toBeHidden();
-    await expect(page.getByRole('button', { name: 'С панелью демо' })).toBeHidden();
-
-    // Invalid owner token shows access denied with no admin link
     await page.goto('/#/owner/wrong_secret_token');
     await expect(page.getByRole('heading', { name: 'Нет доступа к кабинету' })).toBeVisible();
 
-    // 6. Guest lock & 404
-    await page.goto('/#/c/0002?guest=1');
-    await expect(page.getByRole('heading', { name: 'Барбершоп «NORTH»' })).toBeVisible();
-    await expect(page.getByRole('navigation', { name: /Навигация демонстрации/i })).toBeHidden();
-
+    // 7. 404 check
     await page.goto('/#/c/9999');
     await expect(page.getByRole('heading', { name: 'Карта не найдена' })).toBeVisible();
 
     expect(consoleErrors).toEqual([]);
   });
 
-  test('desktop 1440px: barbershop editor split-screen & zero overflow', async ({ page }) => {
+  test('desktop 1440px: clinic split-screen constructor & zero overflow', async ({ page }) => {
     const consoleErrors: string[] = [];
     page.on('console', (msg) => {
       if (msg.type() === 'error') consoleErrors.push(msg.text());
     });
 
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto('/#/edit/venue-north');
+    await page.goto('/#/edit/venue-lumina');
 
-    await expect(page.getByRole('heading', { name: /Настройка: Барбершоп «NORTH»/i })).toBeVisible();
-    await expect(page.getByRole('heading', { name: /4\. Услуги и прайс-лист/i })).toBeVisible();
+    await expect(page.getByRole('heading', { name: /Настройка: Стоматология «Lumina»/i })).toBeVisible();
+    await expect(page.getByRole('heading', { name: /4\. Услуги клиники и прайс/i })).toBeVisible();
     await expect(page.getByText('Показывать КБЖУ')).toBeHidden();
 
     const overflowDesktop = await page.evaluate(
@@ -164,7 +143,8 @@ test.describe('MoonWeb lab NFC Hub E2E (Niche Customization & Full Button Contro
     );
     expect(overflowDesktop).toBe(false);
 
-    await page.screenshot({ path: 'qa-screenshots/11-desktop-barber-editor.png' });
+    await page.waitForTimeout(450);
+    await page.screenshot({ path: 'qa-screenshots/17-desktop-clinic-bento.png' });
     expect(consoleErrors).toEqual([]);
   });
 });

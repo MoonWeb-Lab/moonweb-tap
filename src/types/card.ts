@@ -1,4 +1,4 @@
-export type NicheKey = 'cafe' | 'barber' | 'bistro' | 'beauty' | 'shop' | 'service';
+export type NicheKey = 'cafe' | 'barber' | 'bistro' | 'beauty' | 'clinic' | 'shop' | 'service';
 
 export type SurfaceTheme = 'obsidian' | 'espresso' | 'midnight';
 
@@ -22,6 +22,7 @@ export interface ActionBlock {
   badge?: string;
   url?: string;
   menuMode?: 'builtin' | 'external';
+  layout?: 'full' | 'tile';
   enabled: boolean;
   highlight?: boolean;
 }
@@ -73,6 +74,9 @@ export interface VenueProfile {
   tagline: string;
   initials: string;
   logoUrl?: string;
+  coverUrl?: string;
+  promoEnabled?: boolean;
+  promoText?: string;
   accentColor: string;
   surface: SurfaceTheme;
   statusLabel: string;

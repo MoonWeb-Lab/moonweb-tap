@@ -14,7 +14,7 @@ import {
   Wifi,
   X,
 } from 'lucide-react';
-import { COLOR_SWATCHES, NICHE_PRESETS } from '../../data/presets';
+import { COLOR_SWATCHES, DEMO_COVERS, NICHE_PRESETS } from '../../data/presets';
 import { copyTextToClipboard } from '../../lib/clipboard';
 import { getContrastText, hexToRgba } from '../../lib/color';
 import { resizeImageFile } from '../../lib/image';
@@ -121,6 +121,9 @@ export function CardEditor({
     onUpdateVenue({
       ...venue,
       niche,
+      coverUrl: venue.coverUrl?.startsWith('data:image/svg')
+        ? DEMO_COVERS[niche]
+        : venue.coverUrl || DEMO_COVERS[niche],
       accentColor: preset.defaultAccent,
       surface: preset.defaultSurface,
       statusLabel: preset.defaultStatus,
@@ -144,6 +147,17 @@ export function CardEditor({
       onNotify('Логотип обновлён');
     } catch {
       onNotify('Не удалось загрузить логотип');
+    }
+  };
+
+  const handleCoverUpload = async (file: File | undefined) => {
+    if (!file) return;
+    try {
+      const dataUrl = await resizeImageFile(file, 900);
+      patchVenue({ coverUrl: dataUrl });
+      onNotify('Обложка шапки обновлена');
+    } catch {
+      onNotify('Не удалось загрузить обложку');
     }
   };
 
@@ -459,48 +473,108 @@ export function CardEditor({
               </div>
             </section>
 
-            {/* Step 2: Venue Info & Logo */}
+            {/* Step 2: Venue Info, Logo, Cover & Promo */}
             <section className="rounded-[22px] border border-white/10 bg-[#12121A] p-4">
               <h2 className="font-display text-sm font-bold text-white">
-                2. Профиль и логотип
+                2. Профиль, обложка и промо-бонус
               </h2>
 
-              <div className="mt-3 flex flex-wrap items-center gap-3 rounded-2xl border border-white/8 bg-[#0B0B10] p-3">
-                <div
-                  className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full border border-white/15 font-display text-lg font-extrabold"
-                  style={{
-                    backgroundColor: hexToRgba(venue.accentColor, 0.16),
-                    color: venue.accentColor,
-                  }}
-                >
-                  {venue.logoUrl ? (
-                    <img src={venue.logoUrl} alt="" className="h-full w-full object-cover" />
-                  ) : (
-                    venue.initials
-                  )}
+              <div className="mt-3 grid gap-2.5 sm:grid-cols-2">
+                {/* Logo Upload */}
+                <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-white/8 bg-[#0B0B10] p-3">
+                  <div
+                    className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full border border-white/15 font-display text-base font-extrabold"
+                    style={{
+                      backgroundColor: hexToRgba(venue.accentColor, 0.16),
+                      color: venue.accentColor,
+                    }}
+                  >
+                    {venue.logoUrl ? (
+                      <img src={venue.logoUrl} alt="" className="h-full w-full object-cover" />
+                    ) : (
+                      venue.initials
+                    )}
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-white/10 px-3 py-1.5 text-xs font-semibold text-white hover:bg-white/15">
+                      <ImagePlus className="h-3.5 w-3.5" />
+                      <span>Логотип</span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        onChange={(e) => handleLogoUpload(e.target.files?.[0])}
+                        className="hidden"
+                      />
+                    </label>
+                    {venue.logoUrl && (
+                      <button
+                        type="button"
+                        onClick={() => patchVenue({ logoUrl: undefined })}
+                        aria-label="Убрать логотип"
+                        className="inline-flex h-8 w-8 items-center justify-center rounded-xl border border-white/10 text-moon-muted hover:text-white"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    )}
+                  </div>
                 </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-white/10 px-3 py-2 text-xs font-semibold text-white hover:bg-white/15">
-                    <ImagePlus className="h-3.5 w-3.5" />
-                    <span>Загрузить логотип</span>
-                    <input
-                      type="file"
-                      accept="image/*"
-                      onChange={(e) => handleLogoUpload(e.target.files?.[0])}
-                      className="hidden"
+
+                {/* Cover Photo Upload */}
+                <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-white/8 bg-[#0B0B10] p-3">
+                  <div className="h-11 w-16 shrink-0 overflow-hidden rounded-xl border border-white/15 bg-[#12121A]">
+                    <img
+                      src={venue.coverUrl || DEMO_COVERS[venue.niche]}
+                      alt=""
+                      className="h-full w-full object-cover"
                     />
-                  </label>
-                  {venue.logoUrl && (
-                    <button
-                      type="button"
-                      onClick={() => patchVenue({ logoUrl: undefined })}
-                      className="inline-flex items-center gap-1 rounded-xl border border-white/10 px-2.5 py-2 text-xs text-moon-muted hover:text-white"
-                    >
-                      <X className="h-3.5 w-3.5" />
-                      <span>Убрать</span>
-                    </button>
-                  )}
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-white/10 px-3 py-1.5 text-xs font-semibold text-white hover:bg-white/15">
+                      <ImagePlus className="h-3.5 w-3.5" />
+                      <span>Обложка</span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        onChange={(e) => handleCoverUpload(e.target.files?.[0])}
+                        className="hidden"
+                      />
+                    </label>
+                    {venue.coverUrl && !venue.coverUrl.startsWith('data:image/svg') && (
+                      <button
+                        type="button"
+                        onClick={() => patchVenue({ coverUrl: DEMO_COVERS[venue.niche] })}
+                        aria-label="Сбросить обложку"
+                        className="inline-flex h-8 w-8 items-center justify-center rounded-xl border border-white/10 text-moon-muted hover:text-white"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    )}
+                  </div>
                 </div>
+              </div>
+
+              {/* Promo Bonus Strip Toggle & Input */}
+              <div className="mt-3 rounded-2xl border border-white/8 bg-[#0B0B10] p-3">
+                <label className="flex cursor-pointer items-center justify-between gap-2">
+                  <span className="text-xs font-semibold text-white">
+                    Промо-плашка под главной кнопкой
+                  </span>
+                  <input
+                    type="checkbox"
+                    checked={Boolean(venue.promoEnabled)}
+                    onChange={(e) => patchVenue({ promoEnabled: e.target.checked })}
+                    className="h-4 w-4 accent-amber-400"
+                  />
+                </label>
+                {venue.promoEnabled && (
+                  <input
+                    type="text"
+                    value={venue.promoText || ''}
+                    placeholder="Напр. Комплимент к кофе за отзыв"
+                    onChange={(e) => patchVenue({ promoText: e.target.value })}
+                    className="mt-2 w-full rounded-xl border border-white/10 bg-[#12121A] px-3 py-2 text-xs text-white outline-none focus:border-amber-400/60"
+                  />
+                )}
               </div>
 
               <div className="mt-3 grid gap-3 sm:grid-cols-2">

@@ -53,3 +53,35 @@ export function makeDemoThumb(
   </svg>`;
   return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
 }
+
+/**
+ * Generates atmospheric architectural mesh SVG covers for venue hero headers.
+ */
+export function makeDemoCover(
+  baseDark: string,
+  accentA: string,
+  accentB: string
+): string {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 340" preserveAspectRatio="xMidYMid slice">
+    <defs>
+      <radialGradient id="a" cx="25%" cy="20%" r="70%">
+        <stop offset="0%" stop-color="${accentA}" stop-opacity="0.52"/>
+        <stop offset="100%" stop-color="${baseDark}" stop-opacity="0"/>
+      </radialGradient>
+      <radialGradient id="b" cx="80%" cy="35%" r="65%">
+        <stop offset="0%" stop-color="${accentB}" stop-opacity="0.38"/>
+        <stop offset="100%" stop-color="${baseDark}" stop-opacity="0"/>
+      </radialGradient>
+      <pattern id="grid" width="44" height="44" patternUnits="userSpaceOnUse">
+        <path d="M 44 0 L 0 0 0 44" fill="none" stroke="#ffffff" stroke-opacity="0.045" stroke-width="1"/>
+      </pattern>
+    </defs>
+    <rect width="800" height="340" fill="${baseDark}"/>
+    <rect width="800" height="340" fill="url(#grid)"/>
+    <rect width="800" height="340" fill="url(#a)"/>
+    <rect width="800" height="340" fill="url(#b)"/>
+    <circle cx="400" cy="240" r="190" fill="none" stroke="${accentA}" stroke-opacity="0.16" stroke-width="1.5"/>
+    <circle cx="400" cy="240" r="270" fill="none" stroke="#ffffff" stroke-opacity="0.06" stroke-width="1"/>
+  </svg>`;
+  return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
+}

@@ -231,6 +231,44 @@ export function ActionButtonEditor({
                     className="mt-1 w-full rounded-xl border border-white/10 bg-[#12121A] px-2.5 py-2 text-xs text-moon-muted outline-none"
                   />
                 </label>
+
+                {!block.highlight && (
+                  <div className="sm:col-span-2">
+                    <span className="text-[10.5px] text-moon-muted">
+                      Размер кнопки (два соседних «1/2» встают рядом в ряд)
+                    </span>
+                    <div className="mt-1 grid grid-cols-2 gap-1.5">
+                      {[
+                        { val: 'full' as const, label: 'Широкая (на весь экран)' },
+                        { val: 'tile' as const, label: 'Плитка 1/2 (рядом в ряд)' },
+                      ].map((opt) => {
+                        const active = (block.layout || 'full') === opt.val;
+                        return (
+                          <button
+                            key={opt.val}
+                            type="button"
+                            onClick={() => onUpdateBlock({ layout: opt.val })}
+                            className="rounded-lg border px-2.5 py-1.5 text-[11px] font-semibold transition-all"
+                            style={
+                              active
+                                ? {
+                                    backgroundColor: hexToRgba(venue.accentColor, 0.16),
+                                    borderColor: venue.accentColor,
+                                    color: venue.accentColor,
+                                  }
+                                : {
+                                    borderColor: 'rgba(255,255,255,0.08)',
+                                    color: '#9C9CAE',
+                                  }
+                            }
+                          >
+                            {opt.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
               </div>
 
               {/* Action-Specific Controls */}

@@ -1,4 +1,4 @@
-import { INITIAL_STUDIO_STATE, NICHE_PRESETS } from '../data/presets';
+import { DEMO_COVERS, INITIAL_STUDIO_STATE, NICHE_PRESETS } from '../data/presets';
 import {
   AppView,
   NicheKey,
@@ -7,7 +7,7 @@ import {
   VenueProfile,
 } from '../types/card';
 
-const STORAGE_KEY = 'moonweb_tap_studio_v2';
+const STORAGE_KEY = 'moonweb_tap_studio_v3';
 
 export function generateOwnerToken(): string {
   const alphabet = 'abcdefghijklmnopqrstuvwxyz0123456789';
@@ -135,6 +135,9 @@ export function createNewVenueWithCards(
     name: `Новое заведение #${venueNum}`,
     tagline: 'Уютная атмосфера, сервис и удобные ссылки в одно касание',
     initials: 'Н',
+    coverUrl: DEMO_COVERS[niche],
+    promoEnabled: true,
+    promoText: 'Приятный комплимент за честный отзыв',
     accentColor: preset.defaultAccent,
     surface: preset.defaultSurface,
     statusLabel: preset.defaultStatus,
