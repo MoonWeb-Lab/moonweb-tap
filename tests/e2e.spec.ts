@@ -145,6 +145,42 @@ test.describe('MoonWeb lab NFC Hub E2E (Bento Design, Niche Customization & Isol
 
     await page.waitForTimeout(450);
     await page.screenshot({ path: 'qa-screenshots/17-desktop-clinic-bento.png' });
+
+    // 2. Test new niche chips (Hotel) + Design Studio customization + Custom Niche Builder
+    await page.getByRole('button', { name: 'Отель', exact: true }).click();
+    await expect(page.getByText('Ниша: Отель')).toBeVisible();
+
+    await page.getByRole('button', { name: 'Своя ниша' }).click();
+    await page.getByLabel('Название вашей ниши').fill('Ветеринарная клиника');
+    await page.getByRole('button', { name: /Создать и применить/i }).click();
+    await expect(page.getByText('Ниша: Ветеринарная клиника')).toBeVisible();
+    await expect(page.getByRole('button', { name: '✦ Ветеринарная клиника' })).toBeVisible();
+
+    // Apply light minimal vibe + tweak editorial typography & outline style
+    await page.getByRole('button', { name: /Белый минимал/i }).click();
+    await page.getByRole('button', { name: 'Люкс', exact: true }).click();
+    await page.getByRole('button', { name: 'Контур', exact: true }).click();
+    await page.getByRole('button', { name: 'Сетка', exact: true }).click();
+
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: 'qa-screenshots/19-desktop-design-studio.png' });
+
+    // Verify rendered light editorial guest card on 375px mobile too
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.getByRole('button', { name: 'Открыть визитку' }).click();
+    await expect(page.getByRole('button', { name: /Прайс|Услуги/i }).first()).toBeVisible();
+    const overflowLightMobile = await page.evaluate(
+      () => document.documentElement.scrollWidth > document.documentElement.clientWidth
+    );
+    expect(overflowLightMobile).toBe(false);
+    await page.waitForTimeout(750);
+    await page.screenshot({ path: 'qa-screenshots/18-custom-niche-light-vibe.png' });
+
+    // Test opening Menu/Price sheet on light surface
+    await page.getByRole('button', { name: /Прайс|Услуги/i }).first().click();
+    await page.waitForTimeout(300);
+    await page.getByRole('button', { name: 'Закрыть окно' }).click();
+
     expect(consoleErrors).toEqual([]);
   });
 });

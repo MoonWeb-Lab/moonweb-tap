@@ -19,7 +19,7 @@ import {
   saveStudioState,
 } from './lib/storage';
 import { transitions } from './lib/transitions';
-import { AppView, StudioState, VenueProfile } from './types/card';
+import { AppView, CustomNicheMode, StudioState, VenueProfile } from './types/card';
 
 export function App() {
   const [studio, setStudio] = useState<StudioState>(() => loadStudioState());
@@ -222,11 +222,28 @@ export function App() {
       setView('editor');
       notify(`Создано заведение и карта № ${newCards[0].serial}`);
       return {
+        ...prev,
         venues: [venue, ...prev.venues],
         cards: [...newCards, ...prev.cards],
       };
     });
   }, [notify]);
+
+  const handleSaveCustomNiche = useCallback((label: string, mode: CustomNicheMode) => {
+    const cleaned = label.trim();
+    if (!cleaned) return;
+    setStudio((prev) => {
+      const existing = prev.customNiches || [];
+      const duplicate = existing.some(
+        (item) => item.label.toLowerCase() === cleaned.toLowerCase() && item.mode === mode
+      );
+      if (duplicate) return prev;
+      return {
+        ...prev,
+        customNiches: [{ id: `cn-${Date.now()}`, label: cleaned, mode }, ...existing],
+      };
+    });
+  }, []);
 
   const handleIssueBatchCards = useCallback(
     (venueId: string, count: number) => {
@@ -396,11 +413,13 @@ export function App() {
                 <CardEditor
                   venue={editorVenue}
                   boundCards={editorBoundCards}
+                  customNiches={studio.customNiches || []}
                   onUpdateVenue={handleUpdateVenue}
                   onUpdateCardLabel={handleUpdateCardLabel}
                   onIssueBatchCards={handleIssueBatchCards}
                   onRotateOwnerToken={handleRotateOwnerToken}
                   onOpenOwnerPortal={(token) => navigate('owner', token)}
+                  onSaveCustomNiche={handleSaveCustomNiche}
                   onOpenFullPreview={(slug) => navigate('card', slug)}
                   onNotify={notify}
                 />
@@ -432,8 +451,10 @@ export function App() {
                 <OwnerPortal
                   venue={ownerVenue}
                   boundCards={ownerBoundCards}
+                  customNiches={studio.customNiches || []}
                   onUpdateVenue={handleUpdateVenue}
                   onUpdateCardLabel={handleUpdateCardLabel}
+                  onSaveCustomNiche={handleSaveCustomNiche}
                   onOpenGuestCard={openGuestCard}
                   onNotify={notify}
                 />

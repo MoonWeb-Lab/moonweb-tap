@@ -1,6 +1,43 @@
-export type NicheKey = 'cafe' | 'barber' | 'bistro' | 'beauty' | 'clinic' | 'shop' | 'service';
+export type BuiltinNicheKey =
+  | 'cafe'
+  | 'bistro'
+  | 'bakery'
+  | 'hookah'
+  | 'barber'
+  | 'beauty'
+  | 'clinic'
+  | 'fitness'
+  | 'auto'
+  | 'flowers'
+  | 'hotel'
+  | 'shop'
+  | 'realestate'
+  | 'service';
 
-export type SurfaceTheme = 'obsidian' | 'espresso' | 'midnight';
+export type NicheKey = BuiltinNicheKey | 'custom';
+
+export type CustomNicheMode = 'food' | 'service' | 'shop';
+
+export interface CustomNicheDef {
+  id: string;
+  label: string;
+  mode: CustomNicheMode;
+}
+
+export type SurfaceTheme =
+  | 'obsidian'
+  | 'espresso'
+  | 'midnight'
+  | 'graphite'
+  | 'pearl'
+  | 'cream';
+
+export type CardVisualStyle = 'glass' | 'solid' | 'outline' | 'soft';
+export type CornerStyle = 'pill' | 'rounded' | 'sharp';
+export type FontStyle = 'modern' | 'editorial' | 'bold';
+export type HeroStyle = 'cover' | 'minimal' | 'left';
+export type AvatarShape = 'circle' | 'squircle';
+export type BgPattern = 'aurora' | 'grid' | 'dots' | 'clean';
 
 export type BlockKind =
   | 'review'
@@ -70,6 +107,9 @@ export interface VenueProfile {
   id: string;
   ownerToken: string;
   niche: NicheKey;
+  customNicheId?: string;
+  customNicheLabel?: string;
+  customNicheMode?: CustomNicheMode;
   name: string;
   tagline: string;
   initials: string;
@@ -79,6 +119,12 @@ export interface VenueProfile {
   promoText?: string;
   accentColor: string;
   surface: SurfaceTheme;
+  cardStyle?: CardVisualStyle;
+  cornerStyle?: CornerStyle;
+  fontStyle?: FontStyle;
+  heroStyle?: HeroStyle;
+  avatarShape?: AvatarShape;
+  bgPattern?: BgPattern;
   statusLabel: string;
   address: string;
   hours: string;
@@ -95,16 +141,17 @@ export interface VenueProfile {
 
 export interface PhysicalCard {
   id: string;
-  serial: string; // e.g. "0001"
-  slug: string;   // e.g. "0001"
+  serial: string;
+  slug: string;
   venueId: string | null;
-  label: string;  // e.g. "Столик № 1"
+  label: string;
   taps: number;
 }
 
 export interface StudioState {
   venues: VenueProfile[];
   cards: PhysicalCard[];
+  customNiches?: CustomNicheDef[];
 }
 
 export type AppView = 'card' | 'admin' | 'editor' | 'owner';
@@ -151,6 +198,19 @@ export interface ColorSwatch {
   id: string;
   name: string;
   hex: string;
+}
+
+export interface DesignVibePreset {
+  id: string;
+  name: string;
+  surface: SurfaceTheme;
+  accentColor: string;
+  cardStyle: CardVisualStyle;
+  cornerStyle: CornerStyle;
+  fontStyle: FontStyle;
+  heroStyle: HeroStyle;
+  avatarShape: AvatarShape;
+  bgPattern: BgPattern;
 }
 
 export type ActiveSheet =

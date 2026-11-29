@@ -6,8 +6,8 @@ import {
   Star,
   Trash2,
 } from 'lucide-react';
-import { NICHE_PRESETS } from '../../data/presets';
 import { hexToRgba } from '../../lib/color';
+import { resolveVenueNicheEditor } from '../../lib/niche';
 import { transitions } from '../../lib/transitions';
 import { ActionBlock, BlockKind, VenueProfile } from '../../types/card';
 import { BLOCK_META } from '../ui/BlockIcon';
@@ -60,7 +60,7 @@ export function ActionButtonEditor({
   onRemove,
 }: ActionButtonEditorProps) {
   const Icon = BLOCK_META[block.kind].icon;
-  const nicheEditor = NICHE_PRESETS[venue.niche].editor;
+  const nicheEditor = resolveVenueNicheEditor(venue);
   const isLinkKind = EXTERNAL_LINK_KINDS.includes(block.kind);
   const isExternalMenu = block.kind === 'menu' && block.menuMode === 'external';
 

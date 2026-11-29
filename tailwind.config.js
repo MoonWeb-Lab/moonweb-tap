@@ -21,7 +21,9 @@ export default {
       },
       fontFamily: {
         sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
-        display: ['Manrope', 'Inter', 'sans-serif'],
+        display: ['Manrope', 'Inter', '-apple-system', 'sans-serif'],
+        editorial: ['"Playfair Display"', 'Georgia', 'serif'],
+        boldwide: ['Unbounded', 'Manrope', 'sans-serif'],
         mono: ['JetBrains Mono', 'monospace'],
       },
       boxShadow: {

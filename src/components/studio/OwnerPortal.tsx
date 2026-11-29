@@ -12,7 +12,12 @@ import { copyTextToClipboard } from '../../lib/clipboard';
 import { getContrastText, hexToRgba } from '../../lib/color';
 import { buildCardShareUrl } from '../../lib/storage';
 import { transitions } from '../../lib/transitions';
-import { PhysicalCard, VenueProfile } from '../../types/card';
+import {
+  CustomNicheDef,
+  CustomNicheMode,
+  PhysicalCard,
+  VenueProfile,
+} from '../../types/card';
 import { PublicCardView } from '../card/PublicCardView';
 import { MoonLogo } from '../ui/MoonLogo';
 import { CardEditor } from './CardEditor';
@@ -20,8 +25,10 @@ import { CardEditor } from './CardEditor';
 interface OwnerPortalProps {
   venue: VenueProfile;
   boundCards: PhysicalCard[];
+  customNiches?: CustomNicheDef[];
   onUpdateVenue: (updated: VenueProfile) => void;
   onUpdateCardLabel: (cardId: string, label: string) => void;
+  onSaveCustomNiche?: (label: string, mode: CustomNicheMode) => void;
   onOpenGuestCard: (slug: string) => void;
   onNotify: (msg: string) => void;
 }
@@ -31,8 +38,10 @@ type OwnerTab = 'cards' | 'editor' | 'preview';
 export function OwnerPortal({
   venue,
   boundCards,
+  customNiches = [],
   onUpdateVenue,
   onUpdateCardLabel,
+  onSaveCustomNiche,
   onOpenGuestCard,
   onNotify,
 }: OwnerPortalProps) {
@@ -215,9 +224,11 @@ export function OwnerPortal({
           <CardEditor
             venue={venue}
             boundCards={boundCards}
+            customNiches={customNiches}
             isOwnerMode
             onUpdateVenue={onUpdateVenue}
             onUpdateCardLabel={onUpdateCardLabel}
+            onSaveCustomNiche={onSaveCustomNiche}
             onIssueBatchCards={() => {}}
             onOpenFullPreview={onOpenGuestCard}
             onNotify={onNotify}
@@ -240,7 +251,7 @@ export function OwnerPortal({
         <LayoutGroup id="owner-portal-dock">
           <nav
             aria-label="Навигация кабинета владельца"
-            className="pointer-events-auto flex items-center gap-1 rounded-full border border-white/12 bg-[#12121A]/94 p-1.5 shadow-dock backdrop-blur-xl"
+            className="pointer-events-auto flex items-center gap-1 rounded-full border border-white/15 bg-[#12121A]/95 p-1.5 shadow-dock backdrop-blur-xl"
           >
             {[
               { key: 'cards' as const, label: 'Мои карты', icon: Nfc },
@@ -261,7 +272,7 @@ export function OwnerPortal({
                     <motion.span
                       layoutId="ownerDockPill"
                       transition={transitions.springSnappy}
-                      className="absolute inset-0 rounded-full bg-white/12"
+                      className="absolute inset-0 rounded-full bg-white/15"
                     />
                   )}
                   <Icon

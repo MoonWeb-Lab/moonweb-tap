@@ -58,7 +58,7 @@ export function StudioDock({
           initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
           transition={transitions.smooth}
-          className="no-scrollbar pointer-events-auto flex max-w-[calc(100vw-20px)] items-center gap-1.5 overflow-x-auto rounded-full border border-white/10 bg-[#101017]/88 p-1.5 shadow-dock backdrop-blur-xl"
+          className="no-scrollbar pointer-events-auto flex max-w-[calc(100vw-20px)] items-center gap-1.5 overflow-x-auto rounded-full border border-white/15 bg-[#101017]/95 p-1.5 shadow-dock backdrop-blur-xl"
         >
           <span className="shrink-0 pl-2 pr-1 text-[10px] font-bold uppercase tracking-wider text-moon-subtle">
             Демо:
@@ -102,7 +102,7 @@ export function StudioDock({
       <LayoutGroup id="studio-dock">
         <nav
           aria-label="Навигация демонстрации MoonWeb lab"
-          className="pointer-events-auto flex max-w-[calc(100vw-20px)] items-center gap-0.5 rounded-full border border-white/12 bg-[#12121A]/94 p-1 shadow-dock backdrop-blur-xl sm:gap-1 sm:p-1.5"
+          className="pointer-events-auto flex max-w-[calc(100vw-20px)] items-center gap-0.5 rounded-full border border-white/15 bg-[#12121A]/95 p-1 shadow-dock backdrop-blur-xl sm:gap-1 sm:p-1.5"
         >
           {[
             {
@@ -147,7 +147,7 @@ export function StudioDock({
                   <motion.span
                     layoutId="dockActivePill"
                     transition={transitions.springSnappy}
-                    className="absolute inset-0 rounded-full bg-white/12"
+                    className="absolute inset-0 rounded-full bg-white/15"
                   />
                 )}
                 <Icon

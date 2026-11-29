@@ -11,13 +11,14 @@ import {
   UtensilsCrossed,
   X,
 } from 'lucide-react';
-import { NICHE_PRESETS } from '../../data/presets';
 import { hexToRgba } from '../../lib/color';
 import { resizeImageFile } from '../../lib/image';
-import { MenuItem, NicheKey } from '../../types/card';
+import { getBasePresetForNiche } from '../../lib/niche';
+import { CustomNicheMode, MenuItem, NicheKey } from '../../types/card';
 
 interface DishEditorListProps {
   niche: NicheKey;
+  customNicheMode?: CustomNicheMode;
   menuTitle: string;
   showNutrition: boolean;
   items: MenuItem[];
@@ -30,6 +31,7 @@ interface DishEditorListProps {
 
 export function DishEditorList({
   niche,
+  customNicheMode,
   menuTitle,
   showNutrition,
   items,
@@ -43,7 +45,7 @@ export function DishEditorList({
   const [newItemName, setNewItemName] = useState('');
   const [newItemPrice, setNewItemPrice] = useState('');
 
-  const nicheEditor = NICHE_PRESETS[niche].editor;
+  const nicheEditor = getBasePresetForNiche(niche, customNicheMode).editor;
   const allowNutrition = nicheEditor.supportsNutrition;
 
   const updateItem = (id: string, patch: Partial<MenuItem>) => {

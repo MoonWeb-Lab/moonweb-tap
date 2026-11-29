@@ -33,8 +33,8 @@ export const staggerContainer = {
   visible: {
     opacity: 1,
     transition: {
-      staggerChildren: 0.055,
-      delayChildren: 0.08,
+      staggerChildren: 0.03,
+      delayChildren: 0.02,
     },
   },
 };

@@ -1,11 +1,24 @@
-import { DEMO_COVERS, INITIAL_STUDIO_STATE, NICHE_PRESETS } from '../data/presets';
+import { DEMO_COVERS, INITIAL_STUDIO_STATE } from '../data/presets';
 import {
   AppView,
+  BuiltinNicheKey,
+  CustomNicheMode,
   NicheKey,
   PhysicalCard,
   StudioState,
   VenueProfile,
 } from '../types/card';
+import { getBasePresetForNiche } from './niche';
+
+export function resolveBuiltinNicheKey(
+  niche: NicheKey,
+  customMode: CustomNicheMode = 'service'
+): BuiltinNicheKey {
+  if (niche !== 'custom') return niche;
+  if (customMode === 'food') return 'bistro';
+  if (customMode === 'shop') return 'shop';
+  return 'service';
+}
 
 const STORAGE_KEY = 'moonweb_tap_studio_v3';
 
@@ -41,8 +54,14 @@ export function loadStudioState(): StudioState {
       return INITIAL_STUDIO_STATE;
     }
 
-    const venuesWithTokens = parsed.venues.map((v, idx) => ({
+    const venuesWithTokens: VenueProfile[] = parsed.venues.map((v, idx) => ({
       ...v,
+      cardStyle: v.cardStyle || 'glass',
+      cornerStyle: v.cornerStyle || 'rounded',
+      fontStyle: v.fontStyle || 'modern',
+      heroStyle: v.heroStyle || 'cover',
+      avatarShape: v.avatarShape || 'circle',
+      bgPattern: v.bgPattern || 'aurora',
       ownerToken:
         typeof v.ownerToken === 'string' && v.ownerToken.trim().length > 0
           ? v.ownerToken
@@ -52,6 +71,7 @@ export function loadStudioState(): StudioState {
     return {
       venues: venuesWithTokens,
       cards: parsed.cards,
+      customNiches: Array.isArray(parsed.customNiches) ? parsed.customNiches : [],
     };
   } catch {
     return INITIAL_STUDIO_STATE;
@@ -122,9 +142,12 @@ export function createNewVenueWithCards(
   existingVenues: VenueProfile[],
   existingCards: PhysicalCard[],
   niche: NicheKey = 'cafe',
-  cardCount = 1
+  cardCount = 1,
+  customLabel?: string,
+  customMode: CustomNicheMode = 'service'
 ): { venue: VenueProfile; newCards: PhysicalCard[] } {
-  const preset = NICHE_PRESETS[niche];
+  const preset = getBasePresetForNiche(niche, customMode);
+  const coverKey = resolveBuiltinNicheKey(niche, customMode);
   const venueNum = existingVenues.length + 1;
   const venueId = `venue-${Date.now()}`;
 
@@ -132,14 +155,22 @@ export function createNewVenueWithCards(
     id: venueId,
     ownerToken: generateOwnerToken(),
     niche,
+    customNicheLabel: niche === 'custom' ? customLabel?.trim() || 'Своё дело' : undefined,
+    customNicheMode: niche === 'custom' ? customMode : undefined,
     name: `Новое заведение #${venueNum}`,
     tagline: 'Уютная атмосфера, сервис и удобные ссылки в одно касание',
     initials: 'Н',
-    coverUrl: DEMO_COVERS[niche],
+    coverUrl: DEMO_COVERS[coverKey],
     promoEnabled: true,
     promoText: 'Приятный комплимент за честный отзыв',
     accentColor: preset.defaultAccent,
     surface: preset.defaultSurface,
+    cardStyle: 'glass',
+    cornerStyle: 'rounded',
+    fontStyle: 'modern',
+    heroStyle: 'cover',
+    avatarShape: 'circle',
+    bgPattern: 'aurora',
     statusLabel: preset.defaultStatus,
     address: 'Укажите ваш адрес',
     hours: 'Пн–Вс: 09:00 – 22:00',
