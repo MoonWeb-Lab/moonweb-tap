@@ -12,6 +12,7 @@ import {
   SlidersHorizontal,
   Smartphone,
 } from 'lucide-react';
+import { copyTextToClipboard } from '../../lib/clipboard';
 import { hexToRgba } from '../../lib/color';
 import { buildCardShareUrl } from '../../lib/storage';
 import { staggerContainer, staggerItem, transitions } from '../../lib/transitions';
@@ -59,11 +60,7 @@ export function AdminDashboard({
 
   const copyGuestLink = async (slug: string) => {
     const url = buildCardShareUrl(slug, true);
-    try {
-      await navigator.clipboard.writeText(url);
-    } catch {
-      // Ignore clipboard failures in restricted environments
-    }
+    await copyTextToClipboard(url);
     onNotify(`Ссылка гостя #${slug} скопирована`);
   };
 

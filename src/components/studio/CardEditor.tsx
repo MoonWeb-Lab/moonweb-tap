@@ -13,6 +13,7 @@ import {
   X,
 } from 'lucide-react';
 import { COLOR_SWATCHES, NICHE_PRESETS } from '../../data/presets';
+import { copyTextToClipboard } from '../../lib/clipboard';
 import { getContrastText, hexToRgba } from '../../lib/color';
 import { resizeImageFile } from '../../lib/image';
 import { buildCardShareUrl, computeInitials } from '../../lib/storage';
@@ -172,11 +173,7 @@ export function CardEditor({
 
   const copyCardUrl = async (slug: string) => {
     const url = buildCardShareUrl(slug, true);
-    try {
-      await navigator.clipboard.writeText(url);
-    } catch {
-      // Ignore clipboard failures
-    }
+    await copyTextToClipboard(url);
     onNotify(`Ссылка гостя #${slug} скопирована`);
   };
 

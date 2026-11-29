@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Check, Copy, Nfc, Plus, QrCode } from 'lucide-react';
+import { copyTextToClipboard } from '../../lib/clipboard';
 import { getContrastText, hexToRgba } from '../../lib/color';
 import { buildCardShareUrl } from '../../lib/storage';
 import { PhysicalCard } from '../../types/card';
@@ -37,11 +38,7 @@ export function NfcLinkBox({
 
   const copyLink = async () => {
     if (!nfcUrl || !activeCard) return;
-    try {
-      await navigator.clipboard.writeText(nfcUrl);
-    } catch {
-      // Ignore clipboard failures in restricted HTTP contexts
-    }
+    await copyTextToClipboard(nfcUrl);
     setCopied(true);
     onNotify(`Ссылка для NFC-карты #${activeCard.serial} скопирована`);
     window.setTimeout(() => setCopied(false), 2000);
@@ -71,12 +68,11 @@ export function NfcLinkBox({
               Ссылка для записи на NFC-карту
             </h2>
             <p className="text-[11px] text-moon-muted">
-              Вставьте в приложение NFC Tools → Запись → URL/URI
+              Нажмите на ссылку или кнопку — скопируется для NFC Tools
             </p>
           </div>
         </div>
 
-        {/* Guest vs Demo Toggle */}
         <div className="inline-flex rounded-xl border border-white/10 bg-[#0B0B10] p-0.5 text-[11px] font-semibold">
           <button
             type="button"
@@ -107,7 +103,6 @@ export function NfcLinkBox({
 
       {activeCard ? (
         <div className="mt-3 space-y-2.5">
-          {/* Card selector if venue has multiple cards */}
           {boundCards.length > 1 && (
             <label className="flex items-center justify-between gap-2 rounded-xl border border-white/10 bg-[#0B0B10] px-3 py-2 text-xs">
               <span className="shrink-0 text-moon-muted">Карта заведения:</span>
@@ -126,11 +121,17 @@ export function NfcLinkBox({
             </label>
           )}
 
-          {/* URL Display + Copy + QR */}
+          {/* Non-editable click-to-copy URL box */}
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-            <div className="min-w-0 flex-1 select-all overflow-hidden rounded-xl border border-white/12 bg-[#09090E] px-3 py-2.5 font-mono text-[11.5px] text-white/95 break-all">
+            <button
+              type="button"
+              onClick={copyLink}
+              data-testid="nfc-url-box"
+              title="Нажмите, чтобы скопировать ссылку"
+              className="min-w-0 flex-1 select-none overflow-hidden rounded-xl border border-white/12 bg-[#09090E] px-3 py-2.5 text-left font-mono text-[11.5px] text-white/95 transition-colors hover:border-white/25 break-all"
+            >
               {nfcUrl}
-            </div>
+            </button>
             <div className="flex shrink-0 items-center gap-2">
               <button
                 type="button"

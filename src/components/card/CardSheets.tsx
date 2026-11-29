@@ -14,6 +14,7 @@ import {
   X,
 } from 'lucide-react';
 import { NICHE_PRESETS } from '../../data/presets';
+import { copyTextToClipboard } from '../../lib/clipboard';
 import { getContrastText, hexToRgba } from '../../lib/color';
 import { buildWifiQrPayload } from '../../lib/qr';
 import { buildCardShareUrl } from '../../lib/storage';
@@ -77,11 +78,7 @@ export function CardSheets({ sheet, venue, card, onClose, onNotify }: CardSheets
   }, [venue.menuItems, selectedMenuCat]);
 
   const copyValue = async (val: string, label: string, keyId: string) => {
-    try {
-      await navigator.clipboard.writeText(val);
-    } catch {
-      // Fallback for restricted HTTP contexts
-    }
+    await copyTextToClipboard(val);
     setCopiedKey(keyId);
     onNotify(`${label} скопирован`);
     setTimeout(() => setCopiedKey((prev) => (prev === keyId ? null : prev)), 2000);
@@ -607,9 +604,13 @@ export function CardSheets({ sheet, venue, card, onClose, onNotify }: CardSheets
                     />
                   </div>
 
-                  <div className="mt-4 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 font-mono text-[11px] text-moon-muted break-all">
+                  <button
+                    type="button"
+                    onClick={() => copyValue(shareUrl, 'Ссылка на визитку', 'share')}
+                    className="mt-4 w-full select-none rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 font-mono text-[11px] text-moon-muted transition-colors hover:border-white/25 hover:text-white break-all"
+                  >
                     {shareUrl}
-                  </div>
+                  </button>
 
                   <motion.button
                     type="button"

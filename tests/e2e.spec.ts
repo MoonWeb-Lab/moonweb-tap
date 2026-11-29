@@ -32,10 +32,28 @@ test.describe('MoonWeb lab NFC Hub E2E (Niche Customization & Full Button Contro
     await page.getByRole('button', { name: 'Редактор', exact: true }).click();
     await expect(page.getByRole('heading', { name: /Ссылка для записи на NFC-карту/i })).toBeVisible();
     await expect(page.getByText(/#\/c\/0002\?guest=1/)).toBeVisible();
+
+    // Verify UI prevents text cursor placement while inputs allow typing, and URL box copies on click
+    const cursorStyles = await page.evaluate(() => {
+      const urlBox = document.querySelector('[data-testid="nfc-url-box"]') as HTMLElement | null;
+      const bodyStyle = getComputedStyle(document.body);
+      const boxStyle = urlBox ? getComputedStyle(urlBox) : null;
+      return {
+        bodyUserSelect: bodyStyle.userSelect,
+        bodyCaretColor: bodyStyle.caretColor,
+        boxUserSelect: boxStyle?.userSelect,
+        boxCursor: boxStyle?.cursor,
+      };
+    });
+    expect(cursorStyles.bodyUserSelect).toBe('none');
+    expect(cursorStyles.bodyCaretColor).toBe('rgba(0, 0, 0, 0)');
+    expect(cursorStyles.boxUserSelect).toBe('none');
+    expect(cursorStyles.boxCursor).toBe('pointer');
+
     await page.getByRole('button', { name: 'С панелью демо' }).click();
     await expect(page.getByText(/^http:\/\/.*\/#\/c\/0002$/)).toBeVisible();
     await page.getByRole('button', { name: 'Для гостя' }).click();
-    await page.getByRole('button', { name: 'Копировать для NFC' }).click();
+    await page.getByTestId('nfc-url-box').click();
     await expect(page.getByRole('button', { name: 'Скопировано' })).toBeVisible();
     await page.screenshot({ path: 'qa-screenshots/12-nfc-link-box.png' });
 

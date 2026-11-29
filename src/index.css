@@ -20,12 +20,27 @@
     color: #f5f5f7;
     -webkit-tap-highlight-color: transparent;
     overscroll-behavior-y: contain;
+    user-select: none;
+    -webkit-user-select: none;
+    cursor: default;
+    caret-color: transparent;
+  }
+
+  input,
+  textarea,
+  [contenteditable='true'] {
+    user-select: text;
+    -webkit-user-select: text;
+    cursor: text;
+    caret-color: auto;
   }
 
   button,
   a,
+  select,
   [role='button'] {
     touch-action: manipulation;
+    cursor: pointer;
   }
 }
 
