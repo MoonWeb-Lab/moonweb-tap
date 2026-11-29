@@ -5,34 +5,42 @@ import {
   ArrowUp,
   ArrowUpRight,
   Check,
+  Copy,
+  ImagePlus,
+  Nfc,
   Palette,
   Plus,
   Sparkles,
   Star,
   Trash2,
-  UtensilsCrossed,
   Wifi,
+  X,
 } from 'lucide-react';
 import { COLOR_SWATCHES, NICHE_PRESETS } from '../../data/presets';
 import { getContrastText, hexToRgba } from '../../lib/color';
-import { computeInitials } from '../../lib/storage';
+import { resizeImageFile } from '../../lib/image';
+import { buildCardShareUrl, computeInitials } from '../../lib/storage';
 import { transitions } from '../../lib/transitions';
 import {
   ActionBlock,
   BlockKind,
-  MenuItem,
   NicheKey,
+  PhysicalCard,
   SurfaceTheme,
-  VenueCard,
+  VenueProfile,
 } from '../../types/card';
 import { PublicCardView } from '../card/PublicCardView';
 import { BLOCK_META } from '../ui/BlockIcon';
 import { MoonLogo } from '../ui/MoonLogo';
+import { DishEditorList } from './DishEditorList';
 
 interface CardEditorProps {
-  card: VenueCard;
-  onUpdateCard: (updated: VenueCard) => void;
-  onOpenFullPreview: (slug: string) => void;
+  venue: VenueProfile;
+  boundCards: PhysicalCard[];
+  onUpdateVenue: (updated: VenueProfile) => void;
+  onUpdateCardLabel: (cardId: string, label: string) => void;
+  onIssueBatchCards: (venueId: string, count: number) => void;
+  onOpenFullPreview: (cardSlug: string) => void;
   onNotify: (msg: string) => void;
 }
 
@@ -55,34 +63,48 @@ const ADDABLE_KINDS: BlockKind[] = [
   'website',
 ];
 
+const LINK_BLOCK_KINDS: BlockKind[] = [
+  'booking',
+  'instagram',
+  'telegram',
+  'whatsapp',
+  'map',
+  'website',
+];
+
 export function CardEditor({
-  card,
-  onUpdateCard,
+  venue,
+  boundCards,
+  onUpdateVenue,
+  onUpdateCardLabel,
+  onIssueBatchCards,
   onOpenFullPreview,
   onNotify,
 }: CardEditorProps) {
   const [mobileTab, setMobileTab] = useState<'edit' | 'preview'>('edit');
-  const [newMenuName, setNewMenuName] = useState('');
-  const [newMenuPrice, setNewMenuPrice] = useState('');
+  const primaryCard: PhysicalCard = boundCards[0] || {
+    id: 'preview-card',
+    serial: '0001',
+    slug: '0001',
+    venueId: venue.id,
+    label: 'Предпросмотр',
+    taps: 0,
+  };
 
-  const patchCard = (patch: Partial<VenueCard>) => {
-    onUpdateCard({
-      ...card,
-      configured: true,
-      ...patch,
-    });
+  const patchVenue = (patch: Partial<VenueProfile>) => {
+    onUpdateVenue({ ...venue, ...patch });
   };
 
   const applyNichePreset = (niche: NicheKey) => {
     const preset = NICHE_PRESETS[niche];
-    onUpdateCard({
-      ...card,
-      configured: true,
+    onUpdateVenue({
+      ...venue,
       niche,
       accentColor: preset.defaultAccent,
       surface: preset.defaultSurface,
       statusLabel: preset.defaultStatus,
       menuTitle: preset.defaultMenuTitle,
+      showNutrition: preset.defaultShowNutrition,
       blocks: preset.sampleBlocks.map((b, i) => ({
         ...b,
         id: `preset-${niche}-${i}-${Date.now()}`,
@@ -95,18 +117,29 @@ export function CardEditor({
     onNotify(`Применён шаблон: ${preset.label}`);
   };
 
+  const handleLogoUpload = async (file: File | undefined) => {
+    if (!file) return;
+    try {
+      const dataUrl = await resizeImageFile(file, 256);
+      patchVenue({ logoUrl: dataUrl });
+      onNotify('Логотип обновлён');
+    } catch {
+      onNotify('Не удалось загрузить логотип');
+    }
+  };
+
   const moveBlock = (index: number, dir: -1 | 1) => {
     const target = index + dir;
-    if (target < 0 || target >= card.blocks.length) return;
-    const next = [...card.blocks];
+    if (target < 0 || target >= venue.blocks.length) return;
+    const next = [...venue.blocks];
     const [removed] = next.splice(index, 1);
     next.splice(target, 0, removed);
-    patchCard({ blocks: next });
+    patchVenue({ blocks: next });
   };
 
   const updateBlock = (id: string, patch: Partial<ActionBlock>) => {
-    patchCard({
-      blocks: card.blocks.map((b) => (b.id === id ? { ...b, ...patch } : b)),
+    patchVenue({
+      blocks: venue.blocks.map((b) => (b.id === id ? { ...b, ...patch } : b)),
     });
   };
 
@@ -117,37 +150,26 @@ export function CardEditor({
       kind,
       title: meta.label,
       subtitle: 'Нажмите для перехода',
-      url: ['instagram', 'telegram', 'whatsapp', 'booking', 'map', 'website'].includes(kind)
-        ? 'https://t.me'
-        : undefined,
+      menuMode: kind === 'menu' ? 'builtin' : undefined,
+      url: LINK_BLOCK_KINDS.includes(kind) ? 'https://t.me/moonweb_lab' : undefined,
       enabled: true,
     };
-    patchCard({ blocks: [...card.blocks, newBlock] });
+    patchVenue({ blocks: [...venue.blocks, newBlock] });
     onNotify(`Кнопка «${meta.label}» добавлена`);
   };
 
   const removeBlock = (id: string) => {
-    patchCard({ blocks: card.blocks.filter((b) => b.id !== id) });
+    patchVenue({ blocks: venue.blocks.filter((b) => b.id !== id) });
   };
 
-  const addMenuItem = () => {
-    if (!newMenuName.trim()) return;
-    const item: MenuItem = {
-      id: `mi-${Date.now()}`,
-      category: 'Новинки',
-      name: newMenuName.trim(),
-      description: 'Добавлено в демо-конструкторе',
-      price: newMenuPrice.trim() || '12 BYN',
-      popular: true,
-    };
-    patchCard({ menuItems: [item, ...card.menuItems] });
-    setNewMenuName('');
-    setNewMenuPrice('');
-    onNotify('Позиция добавлена в меню');
-  };
-
-  const removeMenuItem = (id: string) => {
-    patchCard({ menuItems: card.menuItems.filter((m) => m.id !== id) });
+  const copyCardUrl = async (slug: string) => {
+    const url = buildCardShareUrl(slug, true);
+    try {
+      await navigator.clipboard.writeText(url);
+    } catch {
+      // Ignore clipboard failures
+    }
+    onNotify(`Ссылка гостя #${slug} скопирована`);
   };
 
   return (
@@ -156,35 +178,35 @@ export function CardEditor({
         {/* Top Studio Bar */}
         <header className="flex flex-wrap items-center justify-between gap-3 pt-2">
           <div className="flex items-center gap-2.5">
-            <MoonLogo size={32} accent={card.accentColor} />
+            <MoonLogo size={32} accent={venue.accentColor} />
             <div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <h1 className="font-display text-base font-extrabold text-white sm:text-lg">
-                  Конструктор карты № {card.serial}
+                  Настройка: {venue.name}
                 </h1>
-                <span className="hidden items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-300 sm:inline-flex">
+                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-300">
                   <Check className="h-3 w-3" />
-                  Автосохранение
+                  Обновит {boundCards.length} карт(ы) сразу
                 </span>
               </div>
               <p className="text-[11px] text-moon-muted">
-                Настройте под любое заведение за 1–2 минуты прямо на встрече
+                Все изменения мгновенно применяются ко всем NFC-картам этого заведения
               </p>
             </div>
           </div>
 
           <button
             type="button"
-            onClick={() => onOpenFullPreview(card.slug)}
+            onClick={() => onOpenFullPreview(primaryCard.slug)}
             className="flex min-h-[40px] items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold text-[#09090D]"
-            style={{ backgroundColor: card.accentColor }}
+            style={{ backgroundColor: venue.accentColor }}
           >
             <span>Открыть визитку</span>
             <ArrowUpRight className="h-3.5 w-3.5" />
           </button>
         </header>
 
-        {/* Mobile Mode Switcher (Edit vs Live Preview) */}
+        {/* Mobile Mode Switcher */}
         <div className="sticky top-2 z-40 mt-4 flex justify-center lg:hidden">
           <LayoutGroup id="editor-mobile-tabs">
             <div className="inline-flex rounded-full border border-white/12 bg-[#12121A]/95 p-1 shadow-dock backdrop-blur-xl">
@@ -200,7 +222,7 @@ export function CardEditor({
                     onClick={() => setMobileTab(t.key)}
                     className="relative rounded-full px-5 py-2 text-xs font-bold transition-colors duration-150"
                     style={{
-                      color: isActive ? getContrastText(card.accentColor) : '#D2D2DF',
+                      color: isActive ? getContrastText(venue.accentColor) : '#D2D2DF',
                     }}
                   >
                     {isActive && (
@@ -208,7 +230,7 @@ export function CardEditor({
                         layoutId="editorTabPill"
                         transition={{ type: 'tween', duration: 0.18, ease: 'easeOut' }}
                         className="absolute inset-0 rounded-full"
-                        style={{ backgroundColor: card.accentColor }}
+                        style={{ backgroundColor: venue.accentColor }}
                       />
                     )}
                     <span className="relative z-10">{t.label}</span>
@@ -221,24 +243,24 @@ export function CardEditor({
 
         {/* Main Split Layout */}
         <div className="mt-5 grid grid-cols-1 gap-6 lg:grid-cols-[1fr_410px] lg:items-start">
-          {/* Left Column: Editor Controls */}
+          {/* Left Column */}
           <div className={`min-w-0 space-y-4 ${mobileTab === 'preview' ? 'hidden lg:block' : 'block'}`}>
-            {/* 1. Niche Presets */}
+            {/* Step 1: Niche & Colors */}
             <section className="rounded-[22px] border border-white/10 bg-[#12121A] p-4">
               <div className="flex items-center gap-2">
                 <Sparkles className="h-4 w-4 text-amber-300" />
                 <h2 className="font-display text-sm font-bold text-white">
-                  1. Быстрый шаблон под нишу
+                  1. Шаблон ниши и палитра
                 </h2>
               </div>
               <p className="mt-1 text-xs text-moon-muted">
-                Нажмите на тип бизнеса — кнопки и стиль подставятся сами
+                Выберите сферу бизнеса — кнопки, иконки и цвета подставятся автоматически
               </p>
 
               <div className="mt-3 flex flex-wrap gap-2">
                 {(Object.keys(NICHE_PRESETS) as NicheKey[]).map((key) => {
                   const preset = NICHE_PRESETS[key];
-                  const active = card.niche === key;
+                  const active = venue.niche === key;
                   return (
                     <button
                       key={key}
@@ -248,9 +270,9 @@ export function CardEditor({
                       style={
                         active
                           ? {
-                              backgroundColor: hexToRgba(card.accentColor, 0.16),
-                              borderColor: card.accentColor,
-                              color: card.accentColor,
+                              backgroundColor: hexToRgba(venue.accentColor, 0.16),
+                              borderColor: venue.accentColor,
+                              color: venue.accentColor,
                             }
                           : {
                               backgroundColor: 'rgba(255,255,255,0.03)',
@@ -264,34 +286,25 @@ export function CardEditor({
                   );
                 })}
               </div>
-            </section>
 
-            {/* 2. Colors & Surface */}
-            <section className="rounded-[22px] border border-white/10 bg-[#12121A] p-4">
-              <div className="flex items-center gap-2">
+              <div className="mt-4 flex flex-wrap items-center gap-2.5 border-t border-white/8 pt-3.5">
                 <Palette className="h-4 w-4 text-sky-400" />
-                <h2 className="font-display text-sm font-bold text-white">
-                  2. Цвет акцента и фон
-                </h2>
-              </div>
-
-              <div className="mt-3 flex flex-wrap items-center gap-2.5">
                 {COLOR_SWATCHES.map((sw) => {
-                  const selected = card.accentColor.toLowerCase() === sw.hex.toLowerCase();
+                  const selected = venue.accentColor.toLowerCase() === sw.hex.toLowerCase();
                   return (
                     <button
                       key={sw.id}
                       type="button"
-                      onClick={() => patchCard({ accentColor: sw.hex })}
+                      onClick={() => patchVenue({ accentColor: sw.hex })}
                       title={sw.name}
                       aria-label={sw.name}
-                      className="relative flex h-9 w-9 items-center justify-center rounded-full border-2 transition-transform hover:scale-105"
+                      className="relative flex h-8 w-8 items-center justify-center rounded-full border-2 transition-transform hover:scale-105"
                       style={{
                         backgroundColor: sw.hex,
                         borderColor: selected ? '#FFFFFF' : 'transparent',
                       }}
                     >
-                      {selected && <Check className="h-4 w-4 text-[#09090D]" />}
+                      {selected && <Check className="h-3.5 w-3.5 text-[#09090D]" />}
                     </button>
                   );
                 })}
@@ -299,29 +312,29 @@ export function CardEditor({
                 <label className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.04] px-2.5 py-1.5 text-xs text-moon-muted">
                   <input
                     type="color"
-                    value={card.accentColor}
-                    onChange={(e) => patchCard({ accentColor: e.target.value })}
+                    value={venue.accentColor}
+                    onChange={(e) => patchVenue({ accentColor: e.target.value })}
                     className="h-5 w-5 cursor-pointer border-0 bg-transparent p-0"
-                    aria-label="Выбрать свой цвет"
+                    aria-label="Свой цвет акцента"
                   />
-                  <span className="font-mono text-[11px] uppercase">{card.accentColor}</span>
+                  <span className="font-mono text-[11px] uppercase">{venue.accentColor}</span>
                 </label>
               </div>
 
-              <div className="mt-3.5 grid grid-cols-3 gap-2">
+              <div className="mt-3 grid grid-cols-3 gap-2">
                 {SURFACE_OPTIONS.map((surf) => {
-                  const active = card.surface === surf.key;
+                  const active = venue.surface === surf.key;
                   return (
                     <button
                       key={surf.key}
                       type="button"
-                      onClick={() => patchCard({ surface: surf.key })}
-                      className="flex items-center gap-2 rounded-xl border px-3 py-2.5 text-xs font-semibold transition-all"
+                      onClick={() => patchVenue({ surface: surf.key })}
+                      className="flex items-center gap-2 rounded-xl border px-3 py-2 text-xs font-semibold transition-all"
                       style={
                         active
                           ? {
-                              borderColor: card.accentColor,
-                              backgroundColor: hexToRgba(card.accentColor, 0.12),
+                              borderColor: venue.accentColor,
+                              backgroundColor: hexToRgba(venue.accentColor, 0.12),
                               color: '#FFFFFF',
                             }
                           : {
@@ -342,25 +355,63 @@ export function CardEditor({
               </div>
             </section>
 
-            {/* 3. Basic Venue Info */}
+            {/* Step 2: Venue Info & Logo Upload */}
             <section className="rounded-[22px] border border-white/10 bg-[#12121A] p-4">
               <h2 className="font-display text-sm font-bold text-white">
-                3. Данные заведения
+                2. Карточка заведения и логотип
               </h2>
+
+              <div className="mt-3 flex flex-wrap items-center gap-3 rounded-2xl border border-white/8 bg-[#0B0B10] p-3">
+                <div
+                  className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full border border-white/15 font-display text-lg font-extrabold"
+                  style={{
+                    backgroundColor: hexToRgba(venue.accentColor, 0.16),
+                    color: venue.accentColor,
+                  }}
+                >
+                  {venue.logoUrl ? (
+                    <img src={venue.logoUrl} alt="" className="h-full w-full object-cover" />
+                  ) : (
+                    venue.initials
+                  )}
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-white/10 px-3 py-2 text-xs font-semibold text-white hover:bg-white/15">
+                    <ImagePlus className="h-3.5 w-3.5" />
+                    <span>Загрузить логотип</span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      onChange={(e) => handleLogoUpload(e.target.files?.[0])}
+                      className="hidden"
+                    />
+                  </label>
+                  {venue.logoUrl && (
+                    <button
+                      type="button"
+                      onClick={() => patchVenue({ logoUrl: undefined })}
+                      className="inline-flex items-center gap-1 rounded-xl border border-white/10 px-2.5 py-2 text-xs text-moon-muted hover:text-white"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                      <span>Убрать</span>
+                    </button>
+                  )}
+                </div>
+              </div>
 
               <div className="mt-3 grid gap-3 sm:grid-cols-2">
                 <label className="block sm:col-span-2">
                   <span className="text-[11px] font-medium text-moon-muted">Название заведения</span>
                   <input
                     type="text"
-                    value={card.name}
+                    value={venue.name}
                     onChange={(e) =>
-                      patchCard({
+                      patchVenue({
                         name: e.target.value,
                         initials: computeInitials(e.target.value),
                       })
                     }
-                    className="mt-1 w-full rounded-xl border border-white/10 bg-[#0B0B10] px-3.5 py-2.5 text-sm text-white outline-none transition-colors focus:border-amber-400/60"
+                    className="mt-1 w-full rounded-xl border border-white/10 bg-[#0B0B10] px-3.5 py-2.5 text-sm text-white outline-none focus:border-amber-400/60"
                   />
                 </label>
 
@@ -368,9 +419,9 @@ export function CardEditor({
                   <span className="text-[11px] font-medium text-moon-muted">Короткое описание</span>
                   <input
                     type="text"
-                    value={card.tagline}
-                    onChange={(e) => patchCard({ tagline: e.target.value })}
-                    className="mt-1 w-full rounded-xl border border-white/10 bg-[#0B0B10] px-3.5 py-2.5 text-sm text-white outline-none transition-colors focus:border-amber-400/60"
+                    value={venue.tagline}
+                    onChange={(e) => patchVenue({ tagline: e.target.value })}
+                    className="mt-1 w-full rounded-xl border border-white/10 bg-[#0B0B10] px-3.5 py-2.5 text-sm text-white outline-none focus:border-amber-400/60"
                   />
                 </label>
 
@@ -378,9 +429,9 @@ export function CardEditor({
                   <span className="text-[11px] font-medium text-moon-muted">Статус сверху</span>
                   <input
                     type="text"
-                    value={card.statusLabel}
-                    onChange={(e) => patchCard({ statusLabel: e.target.value })}
-                    className="mt-1 w-full rounded-xl border border-white/10 bg-[#0B0B10] px-3.5 py-2.5 text-sm text-white outline-none transition-colors focus:border-amber-400/60"
+                    value={venue.statusLabel}
+                    onChange={(e) => patchVenue({ statusLabel: e.target.value })}
+                    className="mt-1 w-full rounded-xl border border-white/10 bg-[#0B0B10] px-3.5 py-2.5 text-sm text-white outline-none focus:border-amber-400/60"
                   />
                 </label>
 
@@ -388,9 +439,9 @@ export function CardEditor({
                   <span className="text-[11px] font-medium text-moon-muted">Телефон</span>
                   <input
                     type="text"
-                    value={card.phone}
-                    onChange={(e) => patchCard({ phone: e.target.value })}
-                    className="mt-1 w-full rounded-xl border border-white/10 bg-[#0B0B10] px-3.5 py-2.5 text-sm text-white outline-none transition-colors focus:border-amber-400/60"
+                    value={venue.phone}
+                    onChange={(e) => patchVenue({ phone: e.target.value })}
+                    className="mt-1 w-full rounded-xl border border-white/10 bg-[#0B0B10] px-3.5 py-2.5 text-sm text-white outline-none focus:border-amber-400/60"
                   />
                 </label>
 
@@ -398,9 +449,9 @@ export function CardEditor({
                   <span className="text-[11px] font-medium text-moon-muted">Адрес</span>
                   <input
                     type="text"
-                    value={card.address}
-                    onChange={(e) => patchCard({ address: e.target.value })}
-                    className="mt-1 w-full rounded-xl border border-white/10 bg-[#0B0B10] px-3.5 py-2.5 text-sm text-white outline-none transition-colors focus:border-amber-400/60"
+                    value={venue.address}
+                    onChange={(e) => patchVenue({ address: e.target.value })}
+                    className="mt-1 w-full rounded-xl border border-white/10 bg-[#0B0B10] px-3.5 py-2.5 text-sm text-white outline-none focus:border-amber-400/60"
                   />
                 </label>
 
@@ -408,85 +459,31 @@ export function CardEditor({
                   <span className="text-[11px] font-medium text-moon-muted">График работы</span>
                   <input
                     type="text"
-                    value={card.hours}
-                    onChange={(e) => patchCard({ hours: e.target.value })}
-                    className="mt-1 w-full rounded-xl border border-white/10 bg-[#0B0B10] px-3.5 py-2.5 text-sm text-white outline-none transition-colors focus:border-amber-400/60"
+                    value={venue.hours}
+                    onChange={(e) => patchVenue({ hours: e.target.value })}
+                    className="mt-1 w-full rounded-xl border border-white/10 bg-[#0B0B10] px-3.5 py-2.5 text-sm text-white outline-none focus:border-amber-400/60"
                   />
                 </label>
               </div>
             </section>
 
-            {/* 4. Wi-Fi & Tips */}
-            <section className="rounded-[22px] border border-white/10 bg-[#12121A] p-4">
-              <div className="flex items-center gap-2">
-                <Wifi className="h-4 w-4 text-sky-400" />
-                <h2 className="font-display text-sm font-bold text-white">
-                  4. Wi-Fi в 1 касание и чаевые
-                </h2>
-              </div>
-
-              <div className="mt-3 grid gap-3 sm:grid-cols-2">
-                <label className="block">
-                  <span className="text-[11px] font-medium text-moon-muted">Имя сети Wi-Fi</span>
-                  <input
-                    type="text"
-                    value={card.wifi.ssid}
-                    onChange={(e) =>
-                      patchCard({ wifi: { ...card.wifi, ssid: e.target.value } })
-                    }
-                    className="mt-1 w-full rounded-xl border border-white/10 bg-[#0B0B10] px-3.5 py-2.5 font-mono text-xs text-white outline-none focus:border-sky-400/60"
-                  />
-                </label>
-                <label className="block">
-                  <span className="text-[11px] font-medium text-moon-muted">Пароль Wi-Fi</span>
-                  <input
-                    type="text"
-                    value={card.wifi.password}
-                    onChange={(e) =>
-                      patchCard({ wifi: { ...card.wifi, password: e.target.value } })
-                    }
-                    className="mt-1 w-full rounded-xl border border-white/10 bg-[#0B0B10] px-3.5 py-2.5 font-mono text-xs text-white outline-none focus:border-sky-400/60"
-                  />
-                </label>
-                <label className="block">
-                  <span className="text-[11px] font-medium text-moon-muted">Получатель чаевых</span>
-                  <input
-                    type="text"
-                    value={card.tips.recipientName}
-                    onChange={(e) =>
-                      patchCard({ tips: { ...card.tips, recipientName: e.target.value } })
-                    }
-                    className="mt-1 w-full rounded-xl border border-white/10 bg-[#0B0B10] px-3.5 py-2.5 text-sm text-white outline-none focus:border-emerald-400/60"
-                  />
-                </label>
-                <label className="block">
-                  <span className="text-[11px] font-medium text-moon-muted">Номер / карта чаевых</span>
-                  <input
-                    type="text"
-                    value={card.tips.cardOrPhone}
-                    onChange={(e) =>
-                      patchCard({ tips: { ...card.tips, cardOrPhone: e.target.value } })
-                    }
-                    className="mt-1 w-full rounded-xl border border-white/10 bg-[#0B0B10] px-3.5 py-2.5 font-mono text-xs text-white outline-none focus:border-emerald-400/60"
-                  />
-                </label>
-              </div>
-            </section>
-
-            {/* 5. Action Buttons List */}
+            {/* Step 3: Action Buttons + Menu Mode Switcher + URLs */}
             <section className="rounded-[22px] border border-white/10 bg-[#12121A] p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="font-display text-sm font-bold text-white">
-                  5. Кнопки на странице ({card.blocks.length})
+                  3. Кнопки и ссылки ({venue.blocks.length})
                 </h2>
                 <span className="text-[11px] text-moon-muted">
-                  Звёздочка — выделить главной кнопкой
+                  Звёздочка — главная акцентная кнопка
                 </span>
               </div>
 
               <div className="mt-3 space-y-2.5">
-                {card.blocks.map((block, index) => {
+                {venue.blocks.map((block, index) => {
                   const Icon = BLOCK_META[block.kind].icon;
+                  const isLinkKind = LINK_BLOCK_KINDS.includes(block.kind);
+                  const isExternalMenu = block.kind === 'menu' && block.menuMode === 'external';
+
                   return (
                     <motion.div
                       key={block.id}
@@ -540,7 +537,7 @@ export function CardEditor({
                           </button>
                           <button
                             type="button"
-                            disabled={index === card.blocks.length - 1}
+                            disabled={index === venue.blocks.length - 1}
                             onClick={() => moveBlock(index, 1)}
                             aria-label="Опустить ниже"
                             className="flex h-7 w-7 items-center justify-center rounded-lg text-moon-muted hover:bg-white/5 hover:text-white disabled:opacity-25"
@@ -569,19 +566,74 @@ export function CardEditor({
                         <input
                           type="text"
                           value={block.subtitle || ''}
-                          placeholder="Подпись"
+                          placeholder="Подпись под кнопкой"
                           onChange={(e) =>
                             updateBlock(block.id, { subtitle: e.target.value })
                           }
                           className="rounded-xl border border-white/8 bg-[#12121A] px-3 py-2 text-xs text-moon-muted outline-none focus:border-white/25"
                         />
                       </div>
+
+                      {/* Menu Mode Switcher (Built-in vs External Menu URL) */}
+                      {block.kind === 'menu' && (
+                        <div className="mt-2.5 space-y-2 rounded-xl border border-white/8 bg-[#12121A] p-2.5">
+                          <div className="grid grid-cols-2 gap-1.5">
+                            {[
+                              { mode: 'builtin' as const, label: 'Встроенное меню' },
+                              { mode: 'external' as const, label: 'Ссылка на своё меню' },
+                            ].map((opt) => {
+                              const active = (block.menuMode || 'builtin') === opt.mode;
+                              return (
+                                <button
+                                  key={opt.mode}
+                                  type="button"
+                                  onClick={() => updateBlock(block.id, { menuMode: opt.mode })}
+                                  className="rounded-lg border px-2.5 py-1.5 text-[11px] font-semibold transition-all"
+                                  style={
+                                    active
+                                      ? {
+                                          backgroundColor: hexToRgba(venue.accentColor, 0.16),
+                                          borderColor: venue.accentColor,
+                                          color: venue.accentColor,
+                                        }
+                                      : {
+                                          borderColor: 'rgba(255,255,255,0.08)',
+                                          color: '#9C9CAE',
+                                        }
+                                  }
+                                >
+                                  {opt.label}
+                                </button>
+                              );
+                            })}
+                          </div>
+                          {isExternalMenu && (
+                            <input
+                              type="url"
+                              value={block.url || ''}
+                              placeholder="https://site.ru/menu (ссылка на меню заведения)"
+                              onChange={(e) => updateBlock(block.id, { url: e.target.value })}
+                              className="w-full rounded-lg border border-white/10 bg-[#0B0B10] px-2.5 py-1.5 font-mono text-[11px] text-white outline-none focus:border-white/25"
+                            />
+                          )}
+                        </div>
+                      )}
+
+                      {/* Direct URL Input for Link Blocks */}
+                      {isLinkKind && (
+                        <input
+                          type="url"
+                          value={block.url || ''}
+                          placeholder="Ссылка (https://...)"
+                          onChange={(e) => updateBlock(block.id, { url: e.target.value })}
+                          className="mt-2 w-full rounded-xl border border-white/8 bg-[#12121A] px-3 py-1.5 font-mono text-[11px] text-sky-300 outline-none focus:border-white/25"
+                        />
+                      )}
                     </motion.div>
                   );
                 })}
               </div>
 
-              {/* Quick Add Button Bar */}
               <div className="mt-3 border-t border-white/8 pt-3">
                 <div className="mb-2 text-[11px] font-medium text-moon-muted">
                   + Добавить кнопку:
@@ -602,64 +654,157 @@ export function CardEditor({
               </div>
             </section>
 
-            {/* 6. Quick Menu Items Editor */}
+            {/* Step 4: Rich Built-in Menu (Photos, Weight, KBJU) */}
+            <DishEditorList
+              menuTitle={venue.menuTitle}
+              showNutrition={venue.showNutrition}
+              items={venue.menuItems}
+              accentColor={venue.accentColor}
+              onChangeMenuTitle={(menuTitle) => patchVenue({ menuTitle })}
+              onToggleShowNutrition={(showNutrition) => patchVenue({ showNutrition })}
+              onChangeItems={(menuItems) => patchVenue({ menuItems })}
+              onNotify={onNotify}
+            />
+
+            {/* Step 5: Wi-Fi & Tips */}
             <section className="rounded-[22px] border border-white/10 bg-[#12121A] p-4">
               <div className="flex items-center gap-2">
-                <UtensilsCrossed className="h-4 w-4 text-amber-300" />
+                <Wifi className="h-4 w-4 text-sky-400" />
                 <h2 className="font-display text-sm font-bold text-white">
-                  6. Встроенное меню / прайс ({card.menuItems.length})
+                  5. Wi-Fi, чаевые и ссылки отзывов
                 </h2>
               </div>
 
-              <div className="mt-3 flex gap-2">
-                <input
-                  type="text"
-                  value={newMenuName}
-                  onChange={(e) => setNewMenuName(e.target.value)}
-                  placeholder="Название позиции (напр. Капучино)"
-                  className="min-w-0 flex-1 rounded-xl border border-white/10 bg-[#0B0B10] px-3 py-2 text-xs text-white outline-none"
-                />
-                <input
-                  type="text"
-                  value={newMenuPrice}
-                  onChange={(e) => setNewMenuPrice(e.target.value)}
-                  placeholder="7 BYN"
-                  className="w-24 rounded-xl border border-white/10 bg-[#0B0B10] px-3 py-2 font-mono text-xs text-white outline-none"
-                />
-                <button
-                  type="button"
-                  onClick={addMenuItem}
-                  className="flex shrink-0 items-center justify-center rounded-xl bg-white/12 px-3 text-xs font-bold text-white hover:bg-white/20"
-                >
-                  <Plus className="h-4 w-4" />
-                </button>
+              <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                <label className="block">
+                  <span className="text-[11px] font-medium text-moon-muted">Имя сети Wi-Fi</span>
+                  <input
+                    type="text"
+                    value={venue.wifi.ssid}
+                    onChange={(e) =>
+                      patchVenue({ wifi: { ...venue.wifi, ssid: e.target.value } })
+                    }
+                    className="mt-1 w-full rounded-xl border border-white/10 bg-[#0B0B10] px-3.5 py-2 font-mono text-xs text-white outline-none"
+                  />
+                </label>
+                <label className="block">
+                  <span className="text-[11px] font-medium text-moon-muted">Пароль Wi-Fi</span>
+                  <input
+                    type="text"
+                    value={venue.wifi.password}
+                    onChange={(e) =>
+                      patchVenue({ wifi: { ...venue.wifi, password: e.target.value } })
+                    }
+                    className="mt-1 w-full rounded-xl border border-white/10 bg-[#0B0B10] px-3.5 py-2 font-mono text-xs text-white outline-none"
+                  />
+                </label>
+                <label className="block">
+                  <span className="text-[11px] font-medium text-moon-muted">Получатель чаевых</span>
+                  <input
+                    type="text"
+                    value={venue.tips.recipientName}
+                    onChange={(e) =>
+                      patchVenue({ tips: { ...venue.tips, recipientName: e.target.value } })
+                    }
+                    className="mt-1 w-full rounded-xl border border-white/10 bg-[#0B0B10] px-3.5 py-2 text-xs text-white outline-none"
+                  />
+                </label>
+                <label className="block">
+                  <span className="text-[11px] font-medium text-moon-muted">Номер / карта чаевых</span>
+                  <input
+                    type="text"
+                    value={venue.tips.cardOrPhone}
+                    onChange={(e) =>
+                      patchVenue({ tips: { ...venue.tips, cardOrPhone: e.target.value } })
+                    }
+                    className="mt-1 w-full rounded-xl border border-white/10 bg-[#0B0B10] px-3.5 py-2 font-mono text-xs text-white outline-none"
+                  />
+                </label>
+              </div>
+            </section>
+
+            {/* Step 6: Multi-Card Manager for this Venue (1 -> 10 cards!) */}
+            <section className="rounded-[22px] border border-white/10 bg-[#12121A] p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Nfc className="h-4 w-4" style={{ color: venue.accentColor }} />
+                  <h2 className="font-display text-sm font-bold text-white">
+                    6. NFC-карты заведения ({boundCards.length} шт.)
+                  </h2>
+                </div>
+
+                <div className="flex items-center gap-1.5">
+                  {[1, 5, 10].map((cnt) => (
+                    <button
+                      key={cnt}
+                      type="button"
+                      onClick={() => onIssueBatchCards(venue.id, cnt)}
+                      className="rounded-lg border border-white/12 bg-white/[0.05] px-2.5 py-1.5 text-[11px] font-bold text-white transition-colors hover:bg-white/15"
+                    >
+                      +{cnt} {cnt === 1 ? 'карта' : 'карт'}
+                    </button>
+                  ))}
+                </div>
               </div>
 
-              <div className="mt-3 space-y-1.5">
-                {card.menuItems.map((item) => (
+              <p className="mt-1.5 text-xs text-moon-muted">
+                Если заведению нужно 10 карт (на каждый столик), нажмите «+10 карт» — все они
+                подтянутся к этому профилю, но каждая считает свои касания отдельно.
+              </p>
+
+              <div className="mt-3 space-y-2">
+                {boundCards.map((c) => (
                   <div
-                    key={item.id}
-                    className="flex items-center justify-between rounded-xl border border-white/6 bg-[#0B0B10] px-3 py-2 text-xs"
+                    key={c.id}
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/8 bg-[#0B0B10] px-3 py-2"
                   >
-                    <div className="min-w-0 truncate">
-                      <span className="font-semibold text-white">{item.name}</span>
-                      <span className="ml-2 font-mono text-moon-muted">{item.price}</span>
+                    <div className="flex min-w-0 flex-1 items-center gap-2">
+                      <span
+                        className="shrink-0 rounded-md px-2 py-0.5 font-mono text-[11px] font-bold"
+                        style={{
+                          backgroundColor: hexToRgba(venue.accentColor, 0.14),
+                          color: venue.accentColor,
+                        }}
+                      >
+                        #{c.serial}
+                      </span>
+                      <input
+                        type="text"
+                        value={c.label}
+                        onChange={(e) => onUpdateCardLabel(c.id, e.target.value)}
+                        className="min-w-0 flex-1 bg-transparent text-xs font-medium text-white outline-none focus:underline"
+                        aria-label={`Метка карты ${c.serial}`}
+                      />
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => removeMenuItem(item.id)}
-                      aria-label={`Удалить ${item.name}`}
-                      className="ml-2 text-moon-subtle hover:text-red-300"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
+
+                    <div className="flex items-center gap-2">
+                      <span className="font-mono text-[11px] text-moon-muted">
+                        {c.taps} тап.
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => copyCardUrl(c.slug)}
+                        aria-label={`Скопировать ссылку карты ${c.serial}`}
+                        className="flex h-7 w-7 items-center justify-center rounded-lg bg-white/5 text-sky-300 hover:bg-white/12"
+                      >
+                        <Copy className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onOpenFullPreview(c.slug)}
+                        aria-label={`Открыть карту ${c.serial}`}
+                        className="flex h-7 w-7 items-center justify-center rounded-lg bg-white/5 text-white hover:bg-white/12"
+                      >
+                        <ArrowUpRight className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
                   </div>
                 ))}
               </div>
             </section>
           </div>
 
-          {/* Right Column: Sticky Phone Frame Preview (full-width clean card on mobile, phone bezel on desktop) */}
+          {/* Right Column: Live Mobile Preview */}
           <div
             className={`min-w-0 ${
               mobileTab === 'preview' ? 'block' : 'hidden lg:block'
@@ -669,14 +814,14 @@ export function CardEditor({
               data-testid="editor-preview-frame"
               className="mx-auto w-full max-w-[410px] overflow-hidden rounded-2xl border border-white/10 bg-[#08080C] shadow-dock lg:rounded-[36px] lg:border-[6px] lg:border-[#1F1F2B]"
             >
-              {/* Notch bar (desktop bezel only) */}
               <div className="hidden items-center justify-center bg-[#08080C] pb-1.5 pt-2.5 lg:flex">
                 <div className="h-4 w-24 rounded-full bg-[#171722]" aria-hidden="true" />
               </div>
 
               <div className="no-scrollbar lg:max-h-[76dvh] lg:overflow-y-auto">
                 <PublicCardView
-                  card={card}
+                  venue={venue}
+                  card={primaryCard}
                   onNotify={onNotify}
                   embeddedPreview
                   guestLock
@@ -684,7 +829,7 @@ export function CardEditor({
               </div>
             </div>
             <p className="mt-2.5 hidden text-center font-mono text-[11px] text-moon-subtle lg:block">
-              Живой предпросмотр • #/c/{card.slug}
+              Живой предпросмотр • #/c/{primaryCard.slug}
             </p>
           </div>
         </div>

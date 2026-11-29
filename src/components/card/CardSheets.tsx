@@ -4,41 +4,57 @@ import {
   Check,
   Copy,
   ExternalLink,
+  Flame,
   Heart,
   QrCode,
   Sparkles,
   Star,
+  UtensilsCrossed,
   Wifi,
   X,
 } from 'lucide-react';
-import { hexToRgba, getContrastText } from '../../lib/color';
+import { getContrastText, hexToRgba } from '../../lib/color';
 import { buildWifiQrPayload } from '../../lib/qr';
 import { buildCardShareUrl } from '../../lib/storage';
 import { transitions } from '../../lib/transitions';
-import { ActiveSheet, VenueCard } from '../../types/card';
+import { ActiveSheet, MenuItem, PhysicalCard, VenueProfile } from '../../types/card';
 import { QrCodeDisplay } from '../ui/QrCodeDisplay';
 
 interface CardSheetsProps {
   sheet: ActiveSheet;
-  card: VenueCard;
+  venue: VenueProfile;
+  card: PhysicalCard;
   onClose: () => void;
   onNotify: (msg: string) => void;
 }
 
-export function CardSheets({ sheet, card, onClose, onNotify }: CardSheetsProps) {
+function formatNutrition(item: MenuItem): string | null {
+  const n = item.nutrition;
+  if (!n) return null;
+  const parts: string[] = [];
+  if (n.calories) parts.push(`${n.calories} ккал`);
+  if (n.protein) parts.push(`Б ${n.protein}`);
+  if (n.fats) parts.push(`Ж ${n.fats}`);
+  if (n.carbs) parts.push(`У ${n.carbs}`);
+  return parts.length > 0 ? parts.join(' • ') : null;
+}
+
+export function CardSheets({ sheet, venue, card, onClose, onNotify }: CardSheetsProps) {
   const shouldReduceMotion = useReducedMotion();
   const [selectedMenuCat, setSelectedMenuCat] = useState<string>('Все');
-  const [selectedTip, setSelectedTip] = useState<string>(card.tips.presets[1] || '5 BYN');
+  const [expandedItemId, setExpandedItemId] = useState<string | null>(null);
+  const [selectedTip, setSelectedTip] = useState<string>(venue.tips.presets[1] || '5 BYN');
   const [tipCelebrated, setTipCelebrated] = useState(false);
   const [pickedStars, setPickedStars] = useState<number>(5);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
   useEffect(() => {
     setSelectedMenuCat('Все');
+    setExpandedItemId(null);
     setTipCelebrated(false);
     setCopiedKey(null);
-    setSelectedTip(card.tips.presets[1] || card.tips.presets[0] || '5 BYN');
-  }, [sheet?.type, card.id, card.tips.presets]);
+    setSelectedTip(venue.tips.presets[1] || venue.tips.presets[0] || '5 BYN');
+  }, [sheet?.type, venue.id, venue.tips.presets]);
 
   useEffect(() => {
     if (!sheet) return;
@@ -50,14 +66,14 @@ export function CardSheets({ sheet, card, onClose, onNotify }: CardSheetsProps) 
   }, [sheet, onClose]);
 
   const categories = useMemo(() => {
-    const unique = Array.from(new Set(card.menuItems.map((m) => m.category)));
+    const unique = Array.from(new Set(venue.menuItems.map((m) => m.category)));
     return ['Все', ...unique];
-  }, [card.menuItems]);
+  }, [venue.menuItems]);
 
   const filteredMenu = useMemo(() => {
-    if (selectedMenuCat === 'Все') return card.menuItems;
-    return card.menuItems.filter((item) => item.category === selectedMenuCat);
-  }, [card.menuItems, selectedMenuCat]);
+    if (selectedMenuCat === 'Все') return venue.menuItems;
+    return venue.menuItems.filter((item) => item.category === selectedMenuCat);
+  }, [venue.menuItems, selectedMenuCat]);
 
   const copyValue = async (val: string, label: string, keyId: string) => {
     try {
@@ -70,9 +86,9 @@ export function CardSheets({ sheet, card, onClose, onNotify }: CardSheetsProps) 
     setTimeout(() => setCopiedKey((prev) => (prev === keyId ? null : prev)), 2000);
   };
 
-  const accentContrast = getContrastText(card.accentColor);
+  const accentContrast = getContrastText(venue.accentColor);
   const shareUrl = buildCardShareUrl(card.slug, true);
-  const wifiQr = buildWifiQrPayload(card.wifi.ssid, card.wifi.password);
+  const wifiQr = buildWifiQrPayload(venue.wifi.ssid, venue.wifi.password);
 
   return (
     <AnimatePresence>
@@ -82,17 +98,15 @@ export function CardSheets({ sheet, card, onClose, onNotify }: CardSheetsProps) 
           role="dialog"
           aria-modal="true"
         >
-          {/* Backdrop */}
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            transition={{ duration: 0.22 }}
+            transition={{ duration: 0.2 }}
             onClick={onClose}
-            className="fixed inset-0 bg-black/75 backdrop-blur-sm"
+            className="fixed inset-0 bg-black/80 backdrop-blur-sm"
           />
 
-          {/* Bottom Sheet Container */}
           <motion.div
             key={sheet.type}
             initial={shouldReduceMotion ? { opacity: 0 } : { y: '100%', opacity: 0.4 }}
@@ -107,7 +121,7 @@ export function CardSheets({ sheet, card, onClose, onNotify }: CardSheetsProps) 
                 onClose();
               }
             }}
-            className="relative z-10 flex max-h-[86dvh] w-full max-w-[440px] flex-col overflow-hidden rounded-t-[28px] border border-white/12 bg-[#12121A] text-moon-text shadow-dock sm:rounded-[28px]"
+            className="relative z-10 flex max-h-[88dvh] w-full max-w-[440px] flex-col overflow-hidden rounded-t-[28px] border border-white/12 bg-[#12121A] text-moon-text shadow-dock sm:rounded-[28px]"
           >
             {/* Drag Handle */}
             <div className="flex shrink-0 items-center justify-between px-5 pb-3 pt-3">
@@ -123,22 +137,29 @@ export function CardSheets({ sheet, card, onClose, onNotify }: CardSheetsProps) 
               </button>
             </div>
 
-            {/* Content Scroll Area */}
             <div className="no-scrollbar overflow-y-auto px-5 pb-7 pt-1 pb-safe">
               {sheet.type === 'menu' && (
                 <div>
                   <div className="mb-4">
-                    <span
-                      className="inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wider"
-                      style={{
-                        backgroundColor: hexToRgba(card.accentColor, 0.14),
-                        color: card.accentColor,
-                      }}
-                    >
-                      Без скачивания PDF
-                    </span>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span
+                        className="inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wider"
+                        style={{
+                          backgroundColor: hexToRgba(venue.accentColor, 0.14),
+                          color: venue.accentColor,
+                        }}
+                      >
+                        Онлайн без PDF
+                      </span>
+                      {venue.showNutrition && (
+                        <span className="inline-flex items-center gap-1 rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-0.5 text-[11px] font-medium text-moon-muted">
+                          <Flame className="h-3 w-3 text-amber-300" />
+                          <span>С КБЖУ</span>
+                        </span>
+                      )}
+                    </div>
                     <h2 className="mt-2 font-display text-xl font-bold text-white">
-                      {card.menuTitle}
+                      {venue.menuTitle}
                     </h2>
                   </div>
 
@@ -156,8 +177,8 @@ export function CardSheets({ sheet, card, onClose, onNotify }: CardSheetsProps) 
                             style={
                               active
                                 ? {
-                                    backgroundColor: card.accentColor,
-                                    borderColor: card.accentColor,
+                                    backgroundColor: venue.accentColor,
+                                    borderColor: venue.accentColor,
                                     color: accentContrast,
                                   }
                                 : {
@@ -174,48 +195,140 @@ export function CardSheets({ sheet, card, onClose, onNotify }: CardSheetsProps) 
                     </div>
                   )}
 
-                  {/* Menu Items */}
+                  {/* Rich Dish Cards */}
                   <div className="space-y-2.5">
-                    {filteredMenu.map((item) => (
-                      <motion.div
-                        key={item.id}
-                        layout
-                        className="rounded-2xl border border-white/8 bg-white/[0.03] p-3.5"
-                      >
-                        <div className="flex items-start justify-between gap-3">
-                          <div className="min-w-0">
-                            <div className="flex flex-wrap items-center gap-2">
-                              <h3 className="font-display text-[15px] font-semibold text-white">
-                                {item.name}
-                              </h3>
-                              {item.popular && (
-                                <span
-                                  className="rounded-md px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide"
-                                  style={{
-                                    backgroundColor: hexToRgba(card.accentColor, 0.16),
-                                    color: card.accentColor,
-                                  }}
-                                >
-                                  Хит
-                                </span>
+                    {filteredMenu.map((item) => {
+                      const nutritionText = venue.showNutrition ? formatNutrition(item) : null;
+                      const isExpanded = expandedItemId === item.id;
+                      const badgeText = item.tag || (item.popular ? 'Хит' : null);
+
+                      return (
+                        <motion.div
+                          key={item.id}
+                          layout
+                          onClick={() =>
+                            setExpandedItemId((prev) => (prev === item.id ? null : item.id))
+                          }
+                          className="cursor-pointer rounded-2xl border border-white/8 bg-white/[0.03] p-3 transition-colors hover:border-white/15"
+                        >
+                          <div className="flex items-start gap-3">
+                            {/* Dish Image Thumbnail */}
+                            <div className="h-[68px] w-[68px] shrink-0 overflow-hidden rounded-xl border border-white/10 bg-[#0A0A10]">
+                              {item.imageUrl ? (
+                                <img
+                                  src={item.imageUrl}
+                                  alt={item.name}
+                                  className="h-full w-full object-cover"
+                                  loading="lazy"
+                                />
+                              ) : (
+                                <div className="flex h-full w-full items-center justify-center text-moon-subtle">
+                                  <UtensilsCrossed className="h-5 w-5" />
+                                </div>
                               )}
                             </div>
-                            <p className="mt-1 text-xs leading-relaxed text-moon-muted">
-                              {item.description}
-                            </p>
+
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-start justify-between gap-2">
+                                <div className="min-w-0">
+                                  <div className="flex flex-wrap items-center gap-1.5">
+                                    <h3 className="font-display text-[14.5px] font-bold leading-snug text-white">
+                                      {item.name}
+                                    </h3>
+                                    {badgeText && (
+                                      <span
+                                        className="rounded-md px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide"
+                                        style={{
+                                          backgroundColor: hexToRgba(venue.accentColor, 0.16),
+                                          color: venue.accentColor,
+                                        }}
+                                      >
+                                        {badgeText}
+                                      </span>
+                                    )}
+                                  </div>
+                                </div>
+                                <div className="shrink-0 text-right">
+                                  <div
+                                    className="font-mono text-sm font-bold"
+                                    style={{ color: venue.accentColor }}
+                                  >
+                                    {item.price}
+                                  </div>
+                                  {item.weight && (
+                                    <div className="font-mono text-[10.5px] text-moon-subtle">
+                                      {item.weight}
+                                    </div>
+                                  )}
+                                </div>
+                              </div>
+
+                              <p
+                                className={`mt-1 text-xs leading-relaxed text-moon-muted ${
+                                  isExpanded ? '' : 'line-clamp-2'
+                                }`}
+                              >
+                                {item.description}
+                              </p>
+
+                              {nutritionText && (
+                                <div className="mt-2 inline-flex items-center gap-1 rounded-lg border border-white/8 bg-black/25 px-2 py-0.5 font-mono text-[10.5px] text-moon-muted">
+                                  <Flame className="h-3 w-3 shrink-0 text-amber-300" />
+                                  <span>{nutritionText}</span>
+                                </div>
+                              )}
+                            </div>
                           </div>
-                          <span
-                            className="shrink-0 font-mono text-sm font-semibold"
-                            style={{ color: card.accentColor }}
-                          >
-                            {item.price}
-                          </span>
-                        </div>
-                      </motion.div>
-                    ))}
+
+                          {/* Expanded Large Photo & Detailed KBJU Breakdown */}
+                          <AnimatePresence>
+                            {isExpanded && (item.imageUrl || nutritionText) && (
+                              <motion.div
+                                initial={{ opacity: 0, height: 0 }}
+                                animate={{ opacity: 1, height: 'auto' }}
+                                exit={{ opacity: 0, height: 0 }}
+                                className="overflow-hidden"
+                              >
+                                <div className="mt-3 border-t border-white/8 pt-3">
+                                  {item.imageUrl && (
+                                    <div className="mb-2.5 h-44 w-full overflow-hidden rounded-xl border border-white/10 bg-[#0A0A10]">
+                                      <img
+                                        src={item.imageUrl}
+                                        alt={item.name}
+                                        className="h-full w-full object-cover"
+                                      />
+                                    </div>
+                                  )}
+                                  {venue.showNutrition && item.nutrition && (
+                                    <div className="grid grid-cols-4 gap-1.5 text-center">
+                                      {[
+                                        { label: 'Ккал', val: item.nutrition.calories || '—' },
+                                        { label: 'Белки', val: item.nutrition.protein ? `${item.nutrition.protein} г` : '—' },
+                                        { label: 'Жиры', val: item.nutrition.fats ? `${item.nutrition.fats} г` : '—' },
+                                        { label: 'Углев.', val: item.nutrition.carbs ? `${item.nutrition.carbs} г` : '—' },
+                                      ].map((cell) => (
+                                        <div
+                                          key={cell.label}
+                                          className="rounded-xl border border-white/8 bg-black/30 px-2 py-1.5"
+                                        >
+                                          <div className="text-[10px] text-moon-subtle">{cell.label}</div>
+                                          <div className="font-mono text-xs font-bold text-white">
+                                            {cell.val}
+                                          </div>
+                                        </div>
+                                      ))}
+                                    </div>
+                                  )}
+                                </div>
+                              </motion.div>
+                            )}
+                          </AnimatePresence>
+                        </motion.div>
+                      );
+                    })}
                     {filteredMenu.length === 0 && (
                       <p className="py-6 text-center text-sm text-moon-muted">
-                        Позиции пока не добавлены — их легко добавить в конструкторе.
+                        Позиции пока не добавлены — добавьте блюда в конструкторе.
                       </p>
                     )}
                   </div>
@@ -227,8 +340,8 @@ export function CardSheets({ sheet, card, onClose, onNotify }: CardSheetsProps) 
                   <div
                     className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl"
                     style={{
-                      backgroundColor: hexToRgba(card.accentColor, 0.15),
-                      color: card.accentColor,
+                      backgroundColor: hexToRgba(venue.accentColor, 0.15),
+                      color: venue.accentColor,
                     }}
                   >
                     <Wifi className="h-6 w-6" />
@@ -239,7 +352,7 @@ export function CardSheets({ sheet, card, onClose, onNotify }: CardSheetsProps) 
                   </p>
 
                   <div className="mt-5 flex justify-center">
-                    <QrCodeDisplay value={wifiQr} size={168} label={`QR код Wi-Fi ${card.wifi.ssid}`} />
+                    <QrCodeDisplay value={wifiQr} size={168} label={`QR код Wi-Fi ${venue.wifi.ssid}`} />
                   </div>
 
                   <div className="mt-5 space-y-2.5 text-left">
@@ -249,12 +362,12 @@ export function CardSheets({ sheet, card, onClose, onNotify }: CardSheetsProps) 
                           Сеть (SSID)
                         </div>
                         <div className="font-mono text-sm font-semibold text-white">
-                          {card.wifi.ssid}
+                          {venue.wifi.ssid}
                         </div>
                       </div>
                       <button
                         type="button"
-                        onClick={() => copyValue(card.wifi.ssid, 'Имя сети', 'ssid')}
+                        onClick={() => copyValue(venue.wifi.ssid, 'Имя сети', 'ssid')}
                         className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/8 text-moon-muted hover:text-white"
                         aria-label="Скопировать имя сети"
                       >
@@ -272,16 +385,16 @@ export function CardSheets({ sheet, card, onClose, onNotify }: CardSheetsProps) 
                           Пароль
                         </div>
                         <div className="font-mono text-base font-semibold text-white">
-                          {card.wifi.password}
+                          {venue.wifi.password}
                         </div>
                       </div>
                       <motion.button
                         type="button"
                         whileTap={{ scale: 0.94 }}
-                        onClick={() => copyValue(card.wifi.password, 'Пароль Wi-Fi', 'pass')}
+                        onClick={() => copyValue(venue.wifi.password, 'Пароль Wi-Fi', 'pass')}
                         className="flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold transition-colors"
                         style={{
-                          backgroundColor: card.accentColor,
+                          backgroundColor: venue.accentColor,
                           color: accentContrast,
                         }}
                       >
@@ -308,8 +421,8 @@ export function CardSheets({ sheet, card, onClose, onNotify }: CardSheetsProps) 
                     <div
                       className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl"
                       style={{
-                        backgroundColor: hexToRgba(card.accentColor, 0.15),
-                        color: card.accentColor,
+                        backgroundColor: hexToRgba(venue.accentColor, 0.15),
+                        color: venue.accentColor,
                       }}
                     >
                       <Heart className="h-6 w-6" />
@@ -317,12 +430,11 @@ export function CardSheets({ sheet, card, onClose, onNotify }: CardSheetsProps) 
                     <h2 className="font-display text-xl font-bold text-white">
                       Оставить чаевые
                     </h2>
-                    <p className="mt-1 text-xs text-moon-muted">{card.tips.recipientName}</p>
+                    <p className="mt-1 text-xs text-moon-muted">{venue.tips.recipientName}</p>
                   </div>
 
-                  {/* Amount Chips */}
                   <div className="mt-5 grid grid-cols-3 gap-2.5">
-                    {card.tips.presets.map((amount) => {
+                    {venue.tips.presets.map((amount) => {
                       const active = selectedTip === amount;
                       return (
                         <motion.button
@@ -334,9 +446,9 @@ export function CardSheets({ sheet, card, onClose, onNotify }: CardSheetsProps) 
                           style={
                             active
                               ? {
-                                  backgroundColor: hexToRgba(card.accentColor, 0.18),
-                                  borderColor: card.accentColor,
-                                  color: card.accentColor,
+                                  backgroundColor: hexToRgba(venue.accentColor, 0.18),
+                                  borderColor: venue.accentColor,
+                                  color: venue.accentColor,
                                 }
                               : {
                                   backgroundColor: 'rgba(255,255,255,0.03)',
@@ -351,20 +463,19 @@ export function CardSheets({ sheet, card, onClose, onNotify }: CardSheetsProps) 
                     })}
                   </div>
 
-                  {/* Card / Phone Box */}
                   <div className="mt-4 rounded-2xl border border-white/10 bg-white/[0.04] p-4">
                     <div className="text-[11px] uppercase tracking-wider text-moon-subtle">
-                      {card.tips.bankLabel}
+                      {venue.tips.bankLabel}
                     </div>
                     <div className="mt-1 flex items-center justify-between gap-2">
                       <span className="font-mono text-base font-bold text-white">
-                        {card.tips.cardOrPhone}
+                        {venue.tips.cardOrPhone}
                       </span>
                       <span
                         className="rounded-lg px-2 py-0.5 font-mono text-xs font-semibold"
                         style={{
-                          backgroundColor: hexToRgba(card.accentColor, 0.14),
-                          color: card.accentColor,
+                          backgroundColor: hexToRgba(venue.accentColor, 0.14),
+                          color: venue.accentColor,
                         }}
                       >
                         {selectedTip}
@@ -377,11 +488,11 @@ export function CardSheets({ sheet, card, onClose, onNotify }: CardSheetsProps) 
                     whileTap={{ scale: 0.97 }}
                     onClick={() => {
                       setTipCelebrated(true);
-                      copyValue(card.tips.cardOrPhone, 'Номер для чаевых', 'tips');
+                      copyValue(venue.tips.cardOrPhone, 'Номер для чаевых', 'tips');
                     }}
                     className="mt-4 flex min-h-[52px] w-full items-center justify-center gap-2 rounded-2xl px-4 py-3.5 text-sm font-bold shadow-lg"
                     style={{
-                      backgroundColor: card.accentColor,
+                      backgroundColor: venue.accentColor,
                       color: accentContrast,
                     }}
                   >
@@ -406,10 +517,9 @@ export function CardSheets({ sheet, card, onClose, onNotify }: CardSheetsProps) 
                     Как вам у нас сегодня?
                   </h2>
                   <p className="mt-1 text-xs text-moon-muted">
-                    Текущий рейтинг: {card.reviews.ratingLabel}
+                    Текущий рейтинг: {venue.reviews.ratingLabel}
                   </p>
 
-                  {/* Interactive Stars */}
                   <div className="my-5 flex justify-center gap-2">
                     {[1, 2, 3, 4, 5].map((star) => {
                       const active = star <= pickedStars;
@@ -443,9 +553,9 @@ export function CardSheets({ sheet, card, onClose, onNotify }: CardSheetsProps) 
 
                   <div className="space-y-2.5 text-left">
                     {[
-                      { label: 'Яндекс Карты', url: card.reviews.yandexUrl, tag: 'Популярно' },
-                      { label: 'Google Карты', url: card.reviews.googleUrl, tag: 'Быстро' },
-                      { label: '2ГИС', url: card.reviews.twoGisUrl, tag: 'Отзывы' },
+                      { label: 'Яндекс Карты', url: venue.reviews.yandexUrl, tag: 'Популярно' },
+                      { label: 'Google Карты', url: venue.reviews.googleUrl, tag: 'Быстро' },
+                      { label: '2ГИС', url: venue.reviews.twoGisUrl, tag: 'Отзывы' },
                     ].map((platform) => (
                       <a
                         key={platform.label}
@@ -473,24 +583,24 @@ export function CardSheets({ sheet, card, onClose, onNotify }: CardSheetsProps) 
                   <div
                     className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl"
                     style={{
-                      backgroundColor: hexToRgba(card.accentColor, 0.15),
-                      color: card.accentColor,
+                      backgroundColor: hexToRgba(venue.accentColor, 0.15),
+                      color: venue.accentColor,
                     }}
                   >
                     <QrCode className="h-6 w-6" />
                   </div>
                   <h2 className="font-display text-xl font-bold text-white">
-                    QR-код карты № {card.serial}
+                    NFC-карта № {card.serial}
                   </h2>
                   <p className="mt-1 text-xs text-moon-muted">
-                    Отсканируйте другим телефоном или отправьте ссылку — откроется эта же страница
+                    {card.label} • привязана к профилю «{venue.name}»
                   </p>
 
                   <div className="mt-5 flex justify-center">
                     <QrCodeDisplay
                       value={shareUrl}
                       size={184}
-                      label={`QR код визитки ${card.name}`}
+                      label={`QR код визитки ${venue.name}`}
                     />
                   </div>
 
@@ -501,15 +611,15 @@ export function CardSheets({ sheet, card, onClose, onNotify }: CardSheetsProps) 
                   <motion.button
                     type="button"
                     whileTap={{ scale: 0.97 }}
-                    onClick={() => copyValue(shareUrl, 'Ссылка на страницу', 'share')}
+                    onClick={() => copyValue(shareUrl, 'Ссылка на визитку', 'share')}
                     className="mt-3 flex min-h-[50px] w-full items-center justify-center gap-2 rounded-2xl px-4 py-3 text-sm font-bold"
                     style={{
-                      backgroundColor: card.accentColor,
+                      backgroundColor: venue.accentColor,
                       color: accentContrast,
                     }}
                   >
                     <Copy className="h-4 w-4" />
-                    <span>Скопировать ссылку на визитку</span>
+                    <span>Скопировать ссылку карты</span>
                   </motion.button>
                 </div>
               )}

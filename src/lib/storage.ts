@@ -1,31 +1,48 @@
-import { INITIAL_CARDS, NICHE_PRESETS } from '../data/presets';
-import { AppView, NicheKey, VenueCard } from '../types/card';
+import { INITIAL_STUDIO_STATE, NICHE_PRESETS } from '../data/presets';
+import {
+  AppView,
+  NicheKey,
+  PhysicalCard,
+  StudioState,
+  VenueProfile,
+} from '../types/card';
 
-const STORAGE_KEY = 'moonweb_tap_cards_v1';
+const STORAGE_KEY = 'moonweb_tap_studio_v2';
 
-export function loadCards(): VenueCard[] {
+export function loadStudioState(): StudioState {
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (!raw) return INITIAL_CARDS;
-    const parsed = JSON.parse(raw) as unknown;
-    if (!Array.isArray(parsed) || parsed.length === 0) return INITIAL_CARDS;
-    return parsed as VenueCard[];
+    if (!raw) return INITIAL_STUDIO_STATE;
+    const parsed = JSON.parse(raw) as Partial<StudioState> | null;
+    if (
+      !parsed ||
+      !Array.isArray(parsed.venues) ||
+      !Array.isArray(parsed.cards) ||
+      parsed.venues.length === 0 ||
+      parsed.cards.length === 0
+    ) {
+      return INITIAL_STUDIO_STATE;
+    }
+    return {
+      venues: parsed.venues,
+      cards: parsed.cards,
+    };
   } catch {
-    return INITIAL_CARDS;
+    return INITIAL_STUDIO_STATE;
   }
 }
 
-export function saveCards(cards: VenueCard[]): void {
+export function saveStudioState(state: StudioState): void {
   try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(cards));
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
   } catch {
-    // Ignore quota errors in restricted/incognito environments
+    // Ignore storage quota issues in private browsing modes
   }
 }
 
-export function resetAllCards(): VenueCard[] {
-  saveCards(INITIAL_CARDS);
-  return INITIAL_CARDS;
+export function resetStudioState(): StudioState {
+  saveStudioState(INITIAL_STUDIO_STATE);
+  return INITIAL_STUDIO_STATE;
 }
 
 export function computeInitials(name: string): string {
@@ -33,7 +50,6 @@ export function computeInitials(name: string): string {
   if (!cleaned) return 'M';
   const words = cleaned.split(/\s+/).filter(Boolean);
   if (words.length >= 2) {
-    // Prefer the quoted brand word if second word looks like brand name
     const second = words[1];
     if (second && /^[A-Za-zА-Яа-яЁё]/.test(second)) {
       return second[0].toUpperCase();
@@ -42,33 +58,65 @@ export function computeInitials(name: string): string {
   return cleaned[0].toUpperCase();
 }
 
-export function createBlankCard(existing: VenueCard[], niche: NicheKey = 'cafe'): VenueCard {
-  const maxSerial = existing.reduce((max, c) => {
-    const num = parseInt(c.serial, 10);
-    return Number.isNaN(num) ? max : Math.max(max, num);
-  }, 0);
-  const nextSerial = String(maxSerial + 1).padStart(4, '0');
-  const preset = NICHE_PRESETS[niche];
+export function getNextSerialNumber(cards: PhysicalCard[]): number {
+  return (
+    cards.reduce((max, c) => {
+      const n = parseInt(c.serial, 10);
+      return Number.isNaN(n) ? max : Math.max(max, n);
+    }, 0) + 1
+  );
+}
 
-  return {
-    id: `card-${nextSerial}-${Date.now()}`,
-    serial: nextSerial,
-    slug: nextSerial,
+export function createBatchPhysicalCards(
+  existingCards: PhysicalCard[],
+  venueId: string | null,
+  count: number,
+  labelPrefix = 'Столик №'
+): PhysicalCard[] {
+  const startNum = getNextSerialNumber(existingCards);
+  const existingVenueCount = venueId
+    ? existingCards.filter((c) => c.venueId === venueId).length
+    : 0;
+
+  return Array.from({ length: count }, (_, idx) => {
+    const serial = String(startNum + idx).padStart(4, '0');
+    const tableNum = existingVenueCount + idx + 1;
+    return {
+      id: `pc-${serial}-${Date.now()}-${idx}`,
+      serial,
+      slug: serial,
+      venueId,
+      label: venueId ? `${labelPrefix} ${tableNum}` : `Резерв #${serial}`,
+      taps: 0,
+    };
+  });
+}
+
+export function createNewVenueWithCards(
+  existingVenues: VenueProfile[],
+  existingCards: PhysicalCard[],
+  niche: NicheKey = 'cafe',
+  cardCount = 1
+): { venue: VenueProfile; newCards: PhysicalCard[] } {
+  const preset = NICHE_PRESETS[niche];
+  const venueNum = existingVenues.length + 1;
+  const venueId = `venue-${Date.now()}`;
+
+  const venue: VenueProfile = {
+    id: venueId,
     niche,
-    configured: true,
-    name: `Новое заведение #${nextSerial}`,
+    name: `Новое заведение #${venueNum}`,
     tagline: 'Уютная атмосфера, сервис и удобные ссылки в одно касание',
-    initials: 'N',
+    initials: 'Н',
     accentColor: preset.defaultAccent,
     surface: preset.defaultSurface,
     statusLabel: preset.defaultStatus,
     address: 'Укажите ваш адрес',
     hours: 'Пн–Вс: 09:00 – 22:00',
     phone: '+375 29 000-00-00',
-    taps: 0,
-    internalNote: `Создано в демо-режиме для карты № ${nextSerial}`,
+    internalNote: `Создано в демо (${cardCount} шт.)`,
     wifi: {
-      ssid: `Guest_${nextSerial}`,
+      ssid: `Guest_${venueNum}`,
       password: 'welcome2026',
     },
     tips: {
@@ -84,44 +132,61 @@ export function createBlankCard(existing: VenueCard[], niche: NicheKey = 'cafe')
       twoGisUrl: 'https://2gis.by',
     },
     menuTitle: preset.defaultMenuTitle,
+    showNutrition: preset.defaultShowNutrition,
     blocks: preset.sampleBlocks.map((b, idx) => ({
       ...b,
-      id: `b-${nextSerial}-${idx + 1}`,
+      id: `blk-${venueId}-${idx + 1}`,
     })),
     menuItems: preset.sampleMenu.map((m, idx) => ({
       ...m,
-      id: `m-${nextSerial}-${idx + 1}`,
+      id: `mi-${venueId}-${idx + 1}`,
     })),
   };
+
+  const newCards = createBatchPhysicalCards(existingCards, venueId, cardCount);
+  return { venue, newCards };
 }
 
 export interface ParsedRoute {
   view: AppView;
-  slug: string;
+  target: string; // card slug for 'card', venueId (or card slug) for 'editor'
   guestLock: boolean;
 }
 
-export function parseHashRoute(cards: VenueCard[]): ParsedRoute {
+export function parseHashRoute(state: StudioState): ParsedRoute {
   const hash = window.location.hash.replace(/^#/, '');
   const search = window.location.search;
   const guestLock = search.includes('guest=1') || hash.includes('guest=1');
   const cleanHash = hash.split('?')[0].replace(/^\/+/, '');
+  const defaultCardSlug = state.cards[0]?.slug || '0001';
 
   if (cleanHash === 'admin') {
-    return { view: 'admin', slug: cards[0]?.slug || '0001', guestLock: false };
+    return { view: 'admin', target: defaultCardSlug, guestLock: false };
   }
 
   if (cleanHash.startsWith('edit/')) {
-    const slug = cleanHash.slice(5) || cards[0]?.slug || '0001';
-    return { view: 'editor', slug, guestLock: false };
+    const rawTarget = cleanHash.slice(5);
+    const asVenue = state.venues.find((v) => v.id === rawTarget);
+    if (asVenue) {
+      return { view: 'editor', target: asVenue.id, guestLock: false };
+    }
+    const asCard = state.cards.find((c) => c.slug === rawTarget);
+    if (asCard?.venueId) {
+      return { view: 'editor', target: asCard.venueId, guestLock: false };
+    }
+    return {
+      view: 'editor',
+      target: state.venues[0]?.id || '',
+      guestLock: false,
+    };
   }
 
   if (cleanHash.startsWith('c/')) {
-    const slug = cleanHash.slice(2) || cards[0]?.slug || '0001';
-    return { view: 'card', slug, guestLock };
+    const slug = cleanHash.slice(2) || defaultCardSlug;
+    return { view: 'card', target: slug, guestLock };
   }
 
-  return { view: 'card', slug: cards[0]?.slug || '0001', guestLock };
+  return { view: 'card', target: defaultCardSlug, guestLock };
 }
 
 export function buildCardShareUrl(slug: string, guestOnly = false): string {

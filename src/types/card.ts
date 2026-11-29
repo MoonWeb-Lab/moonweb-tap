@@ -21,8 +21,16 @@ export interface ActionBlock {
   subtitle?: string;
   badge?: string;
   url?: string;
+  menuMode?: 'builtin' | 'external';
   enabled: boolean;
   highlight?: boolean;
+}
+
+export interface NutritionInfo {
+  calories?: string;
+  protein?: string;
+  fats?: string;
+  carbs?: string;
 }
 
 export interface MenuItem {
@@ -31,6 +39,10 @@ export interface MenuItem {
   name: string;
   description: string;
   price: string;
+  weight?: string;
+  imageUrl?: string;
+  nutrition?: NutritionInfo;
+  tag?: string;
   popular?: boolean;
 }
 
@@ -53,29 +65,41 @@ export interface ReviewLinks {
   twoGisUrl: string;
 }
 
-export interface VenueCard {
+export interface VenueProfile {
   id: string;
-  serial: string; // e.g. "0001"
-  slug: string; // e.g. "0001" or "mesto-coffee"
   niche: NicheKey;
-  configured: boolean;
   name: string;
   tagline: string;
   initials: string;
+  logoUrl?: string;
   accentColor: string;
   surface: SurfaceTheme;
   statusLabel: string;
   address: string;
   hours: string;
   phone: string;
-  taps: number;
   internalNote: string;
   wifi: WifiConfig;
   tips: TipsConfig;
   reviews: ReviewLinks;
   blocks: ActionBlock[];
   menuTitle: string;
+  showNutrition: boolean;
   menuItems: MenuItem[];
+}
+
+export interface PhysicalCard {
+  id: string;
+  serial: string; // e.g. "0001"
+  slug: string;   // e.g. "0001"
+  venueId: string | null;
+  label: string;  // e.g. "Столик № 1"
+  taps: number;
+}
+
+export interface StudioState {
+  venues: VenueProfile[];
+  cards: PhysicalCard[];
 }
 
 export type AppView = 'card' | 'admin' | 'editor';
@@ -88,6 +112,7 @@ export interface NichePresetTemplate {
   defaultSurface: SurfaceTheme;
   defaultStatus: string;
   defaultMenuTitle: string;
+  defaultShowNutrition: boolean;
   sampleBlocks: Omit<ActionBlock, 'id'>[];
   sampleMenu: Omit<MenuItem, 'id'>[];
 }

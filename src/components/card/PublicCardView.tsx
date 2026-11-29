@@ -11,13 +11,14 @@ import {
 } from 'lucide-react';
 import { getContrastText, getSurfacePalette, hexToRgba } from '../../lib/color';
 import { staggerContainer, staggerItem, transitions } from '../../lib/transitions';
-import { ActionBlock, ActiveSheet, VenueCard } from '../../types/card';
+import { ActionBlock, ActiveSheet, PhysicalCard, VenueProfile } from '../../types/card';
 import { BLOCK_META } from '../ui/BlockIcon';
 import { MoonLogo } from '../ui/MoonLogo';
 import { CardSheets } from './CardSheets';
 
 interface PublicCardViewProps {
-  card: VenueCard;
+  venue: VenueProfile;
+  card: PhysicalCard;
   onNotify: (msg: string) => void;
   onOpenStudio?: () => void;
   guestLock?: boolean;
@@ -25,6 +26,7 @@ interface PublicCardViewProps {
 }
 
 export function PublicCardView({
+  venue,
   card,
   onNotify,
   onOpenStudio,
@@ -33,12 +35,17 @@ export function PublicCardView({
 }: PublicCardViewProps) {
   const shouldReduceMotion = useReducedMotion();
   const [activeSheet, setActiveSheet] = useState<ActiveSheet>(null);
-  const surface = getSurfacePalette(card.surface);
-  const accentContrast = getContrastText(card.accentColor);
-  const visibleBlocks = card.blocks.filter((b) => b.enabled);
+  const surface = getSurfacePalette(venue.surface);
+  const accentContrast = getContrastText(venue.accentColor);
+  const visibleBlocks = venue.blocks.filter((b) => b.enabled);
 
   const handleBlockClick = (block: ActionBlock) => {
     if (block.kind === 'menu') {
+      if (block.menuMode === 'external' && block.url) {
+        window.open(block.url, '_blank', 'noopener,noreferrer');
+        onNotify(`Открываем меню: ${block.title}`);
+        return;
+      }
       setActiveSheet({ type: 'menu' });
       return;
     }
@@ -59,7 +66,7 @@ export function PublicCardView({
       onNotify(`Переход: ${block.title}`);
       return;
     }
-    onNotify(`${block.title} — демо-действие`);
+    onNotify(`${block.title} — добавьте ссылку в конструкторе`);
   };
 
   return (
@@ -84,13 +91,13 @@ export function PublicCardView({
           transition={{ duration: 7, repeat: Infinity, ease: 'easeInOut' }}
           className="absolute -top-28 left-1/2 h-[340px] w-[380px] -translate-x-1/2 rounded-full blur-[90px]"
           style={{
-            background: `radial-gradient(circle, ${hexToRgba(card.accentColor, 0.55)} 0%, transparent 72%)`,
+            background: `radial-gradient(circle, ${hexToRgba(venue.accentColor, 0.55)} 0%, transparent 72%)`,
           }}
         />
         <div
           className="absolute bottom-0 left-1/2 h-[220px] w-[320px] -translate-x-1/2 rounded-full opacity-20 blur-[100px]"
           style={{
-            background: `radial-gradient(circle, ${hexToRgba(card.accentColor, 0.35)} 0%, transparent 75%)`,
+            background: `radial-gradient(circle, ${hexToRgba(venue.accentColor, 0.35)} 0%, transparent 75%)`,
           }}
         />
       </div>
@@ -112,38 +119,37 @@ export function PublicCardView({
           transition={transitions.smooth}
           className="mb-5 flex items-center justify-between gap-2 pt-1"
         >
-          <div className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 backdrop-blur-md">
-            <span className="relative flex h-2 w-2">
+          <div className="inline-flex min-w-0 items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 backdrop-blur-md">
+            <span className="relative flex h-2 w-2 shrink-0">
               {!shouldReduceMotion && (
                 <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
               )}
               <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-400" />
             </span>
-            <span className="text-[11px] font-medium text-moon-text/90">
-              {card.statusLabel}
+            <span className="truncate text-[11px] font-medium text-moon-text/90">
+              {venue.statusLabel}
             </span>
           </div>
 
           <button
             type="button"
             onClick={() => setActiveSheet({ type: 'share' })}
-            className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-1.5 font-mono text-[11px] text-moon-muted backdrop-blur-md transition-colors hover:border-white/20 hover:text-white"
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-1.5 font-mono text-[11px] text-moon-muted backdrop-blur-md transition-colors hover:border-white/20 hover:text-white"
             aria-label="Показать QR-код карты"
           >
-            <Nfc className="h-3.5 w-3.5" style={{ color: card.accentColor }} />
+            <Nfc className="h-3.5 w-3.5" style={{ color: venue.accentColor }} />
             <span>#{card.serial}</span>
           </button>
         </motion.div>
 
         {/* Hero Identity */}
         <motion.header
-          key={card.id + card.name}
+          key={venue.id + venue.name + (venue.logoUrl || '')}
           initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 14 }}
           animate={{ opacity: 1, y: 0 }}
           transition={transitions.spring}
           className="flex flex-col items-center text-center"
         >
-          {/* Animated Avatar Ring */}
           <div className="relative mb-4">
             {!shouldReduceMotion && (
               <motion.div
@@ -151,10 +157,10 @@ export function PublicCardView({
                 transition={{ duration: 18, repeat: Infinity, ease: 'linear' }}
                 className="absolute -inset-1.5 rounded-full opacity-75"
                 style={{
-                  background: `conic-gradient(from 0deg, ${card.accentColor}, transparent 45%, ${hexToRgba(
-                    card.accentColor,
+                  background: `conic-gradient(from 0deg, ${venue.accentColor}, transparent 45%, ${hexToRgba(
+                    venue.accentColor,
                     0.4
-                  )}, transparent 85%, ${card.accentColor})`,
+                  )}, transparent 85%, ${venue.accentColor})`,
                   maskImage: 'radial-gradient(farthest-side, transparent calc(100% - 2px), #000 calc(100% - 1.5px))',
                   WebkitMaskImage:
                     'radial-gradient(farthest-side, transparent calc(100% - 2px), #000 calc(100% - 1.5px))',
@@ -163,32 +169,40 @@ export function PublicCardView({
               />
             )}
             <div
-              className="relative flex h-20 w-20 items-center justify-center rounded-full border border-white/15 font-display text-3xl font-extrabold tracking-tight shadow-glass"
+              className="relative flex h-20 w-20 items-center justify-center overflow-hidden rounded-full border border-white/15 font-display text-3xl font-extrabold tracking-tight shadow-glass"
               style={{
                 background: `radial-gradient(circle at 30% 25%, ${hexToRgba(
-                  card.accentColor,
+                  venue.accentColor,
                   0.26
                 )}, rgba(16,16,24,0.96) 72%)`,
-                color: card.accentColor,
+                color: venue.accentColor,
               }}
             >
-              {card.initials}
+              {venue.logoUrl ? (
+                <img
+                  src={venue.logoUrl}
+                  alt={venue.name}
+                  className="h-full w-full object-cover"
+                />
+              ) : (
+                venue.initials
+              )}
             </div>
           </div>
 
           <h1 className="font-display text-[26px] font-extrabold leading-tight tracking-tight text-white">
-            {card.name}
+            {venue.name}
           </h1>
           <p className="mt-1.5 max-w-[330px] text-[13.5px] leading-relaxed text-moon-muted">
-            {card.tagline}
+            {venue.tagline}
           </p>
 
-          {/* Quick Utility Actions (Call / Route / QR) */}
+          {/* Quick Utility Actions */}
           <div className="mt-4 flex items-center gap-3">
             <motion.a
               whileTap={{ scale: 0.92 }}
-              href={`tel:${card.phone.replace(/[^\d+]/g, '')}`}
-              onClick={() => onNotify(`Вызов ${card.phone}`)}
+              href={`tel:${venue.phone.replace(/[^\d+]/g, '')}`}
+              onClick={() => onNotify(`Вызов ${venue.phone}`)}
               className="flex h-11 w-11 items-center justify-center rounded-2xl border border-white/10 bg-white/[0.05] text-white/90 transition-colors hover:bg-white/10"
               aria-label="Позвонить"
             >
@@ -196,7 +210,7 @@ export function PublicCardView({
             </motion.a>
             <motion.a
               whileTap={{ scale: 0.92 }}
-              href={card.reviews.yandexUrl}
+              href={venue.reviews.yandexUrl}
               target="_blank"
               rel="noopener noreferrer"
               className="flex h-11 w-11 items-center justify-center rounded-2xl border border-white/10 bg-white/[0.05] text-white/90 transition-colors hover:bg-white/10"
@@ -218,7 +232,7 @@ export function PublicCardView({
 
         {/* Action Stack */}
         <motion.main
-          key={`blocks-${card.id}-${visibleBlocks.length}`}
+          key={`blocks-${venue.id}-${visibleBlocks.length}`}
           variants={staggerContainer}
           initial="hidden"
           animate="visible"
@@ -241,13 +255,13 @@ export function PublicCardView({
                 style={
                   isHighlighted
                     ? {
-                        background: `linear-gradient(135deg, ${card.accentColor} 0%, ${hexToRgba(
-                          card.accentColor,
+                        background: `linear-gradient(135deg, ${venue.accentColor} 0%, ${hexToRgba(
+                          venue.accentColor,
                           0.82
                         )} 100%)`,
                         borderColor: hexToRgba('#FFFFFF', 0.28),
                         color: accentContrast,
-                        boxShadow: `0 12px 30px -8px ${hexToRgba(card.accentColor, 0.45)}`,
+                        boxShadow: `0 12px 30px -8px ${hexToRgba(venue.accentColor, 0.45)}`,
                       }
                     : {
                         backgroundColor: surface.card,
@@ -256,7 +270,6 @@ export function PublicCardView({
                       }
                 }
               >
-                {/* Shimmer effect on Primary Highlight CTA */}
                 {isHighlighted && !shouldReduceMotion && (
                   <span
                     className="animate-shimmer-sweep pointer-events-none absolute inset-y-0 left-0 w-1/3 bg-gradient-to-r from-transparent via-white/35 to-transparent"
@@ -277,8 +290,8 @@ export function PublicCardView({
                             color: accentContrast,
                           }
                         : {
-                            backgroundColor: hexToRgba(card.accentColor, 0.13),
-                            color: card.accentColor,
+                            backgroundColor: hexToRgba(venue.accentColor, 0.13),
+                            color: venue.accentColor,
                           }
                     }
                   >
@@ -322,8 +335,8 @@ export function PublicCardView({
                               color: accentContrast,
                             }
                           : {
-                              backgroundColor: hexToRgba(card.accentColor, 0.14),
-                              color: card.accentColor,
+                              backgroundColor: hexToRgba(venue.accentColor, 0.14),
+                              color: venue.accentColor,
                             }
                       }
                     >
@@ -349,15 +362,22 @@ export function PublicCardView({
           transition={{ ...transitions.smooth, delay: 0.25 }}
           className="mt-5 rounded-[20px] border border-white/8 bg-white/[0.03] p-4 backdrop-blur-md"
         >
-          <div className="flex items-start gap-3">
-            <MapPin className="mt-0.5 h-4 w-4 shrink-0" style={{ color: card.accentColor }} />
-            <div className="text-xs leading-relaxed">
-              <div className="font-semibold text-white">{card.address}</div>
-              <div className="mt-1 flex items-center gap-1.5 text-moon-muted">
-                <Clock className="h-3.5 w-3.5" />
-                <span>{card.hours}</span>
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex items-start gap-3">
+              <MapPin className="mt-0.5 h-4 w-4 shrink-0" style={{ color: venue.accentColor }} />
+              <div className="text-xs leading-relaxed">
+                <div className="font-semibold text-white">{venue.address}</div>
+                <div className="mt-1 flex items-center gap-1.5 text-moon-muted">
+                  <Clock className="h-3.5 w-3.5" />
+                  <span>{venue.hours}</span>
+                </div>
               </div>
             </div>
+            {card.label && (
+              <span className="shrink-0 rounded-lg border border-white/8 bg-white/[0.04] px-2 py-1 text-[10.5px] font-medium text-moon-muted">
+                {card.label}
+              </span>
+            )}
           </div>
         </motion.section>
 
@@ -369,7 +389,7 @@ export function PublicCardView({
               onClick={onOpenStudio}
               className="group inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.03] px-3.5 py-1.5 text-[11px] text-moon-muted transition-all hover:border-white/20 hover:text-white"
             >
-              <MoonLogo size={18} accent={card.accentColor} animateWaves={false} />
+              <MoonLogo size={18} accent={venue.accentColor} animateWaves={false} />
               <span>
                 Создано на платформе <strong className="font-semibold text-white">MoonWeb lab</strong>
               </span>
@@ -377,7 +397,7 @@ export function PublicCardView({
             </button>
           ) : (
             <div className="inline-flex items-center gap-2 text-[11px] text-moon-subtle">
-              <MoonLogo size={16} accent={card.accentColor} animateWaves={false} />
+              <MoonLogo size={16} accent={venue.accentColor} animateWaves={false} />
               <span>Powered by MoonWeb lab</span>
             </div>
           )}
@@ -387,6 +407,7 @@ export function PublicCardView({
       {/* Bottom Sheets */}
       <CardSheets
         sheet={activeSheet}
+        venue={venue}
         card={card}
         onClose={() => setActiveSheet(null)}
         onNotify={onNotify}

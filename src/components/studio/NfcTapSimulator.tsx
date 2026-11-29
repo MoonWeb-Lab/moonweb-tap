@@ -3,12 +3,13 @@ import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { CheckCircle2, Nfc, Smartphone, Sparkles, X } from 'lucide-react';
 import { hexToRgba } from '../../lib/color';
 import { transitions } from '../../lib/transitions';
-import { VenueCard } from '../../types/card';
+import { PhysicalCard, VenueProfile } from '../../types/card';
 import { MoonLogo } from '../ui/MoonLogo';
 
 interface NfcTapSimulatorProps {
   isOpen: boolean;
-  cards: VenueCard[];
+  cards: PhysicalCard[];
+  venues: VenueProfile[];
   initialSlug: string;
   onClose: () => void;
   onCompleteTap: (slug: string) => void;
@@ -19,6 +20,7 @@ type SimStage = 'ready' | 'tapping' | 'detected';
 export function NfcTapSimulator({
   isOpen,
   cards,
+  venues,
   initialSlug,
   onClose,
   onCompleteTap,
@@ -44,6 +46,8 @@ export function NfcTapSimulator({
   }, [isOpen, onClose]);
 
   const activeCard = cards.find((c) => c.slug === selectedSlug) || cards[0];
+  const activeVenue = venues.find((v) => v.id === activeCard?.venueId) || null;
+  const accent = activeVenue?.accentColor || '#E5B869';
 
   const startTapSequence = () => {
     if (!activeCard || stage !== 'ready') return;
@@ -85,10 +89,9 @@ export function NfcTapSimulator({
             transition={transitions.spring}
             className="relative z-10 w-full max-w-[420px] overflow-hidden rounded-[28px] border border-white/12 bg-[#101017] p-5 text-white shadow-dock"
           >
-            {/* Header */}
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2.5">
-                <MoonLogo size={28} accent={activeCard.accentColor} />
+                <MoonLogo size={28} accent={accent} />
                 <div>
                   <h2 className="font-display text-base font-bold leading-tight">
                     Симулятор касания NFC
@@ -108,10 +111,15 @@ export function NfcTapSimulator({
               </button>
             </div>
 
-            {/* Card Picker Pills */}
+            {/* Physical Card Picker Pills */}
             <div className="no-scrollbar mt-4 flex gap-2 overflow-x-auto pb-1">
-              {cards.map((c) => {
+              {cards.slice(0, 12).map((c) => {
+                const v = venues.find((item) => item.id === c.venueId);
+                const chipAccent = v?.accentColor || '#E5B869';
                 const selected = c.slug === activeCard.slug;
+                const shortTitle = v
+                  ? v.name.replace(/Кофейня |Барбершоп |Бистро |Бьюти-студия /g, '')
+                  : 'Свободна';
                 return (
                   <button
                     key={c.id}
@@ -122,9 +130,9 @@ export function NfcTapSimulator({
                     style={
                       selected
                         ? {
-                            backgroundColor: hexToRgba(c.accentColor, 0.16),
-                            borderColor: c.accentColor,
-                            color: c.accentColor,
+                            backgroundColor: hexToRgba(chipAccent, 0.16),
+                            borderColor: chipAccent,
+                            color: chipAccent,
                           }
                         : {
                             backgroundColor: 'rgba(255,255,255,0.03)',
@@ -133,7 +141,7 @@ export function NfcTapSimulator({
                           }
                     }
                   >
-                    #{c.serial} • {c.name.replace(/Кофейня |Барбершоп |Бистро |Бьюти-студия /g, '')}
+                    #{c.serial} • {shortTitle}
                   </button>
                 );
               })}
@@ -141,7 +149,6 @@ export function NfcTapSimulator({
 
             {/* Interactive NFC Animation Stage */}
             <div className="relative mt-4 flex h-[270px] flex-col items-center justify-center overflow-hidden rounded-2xl border border-white/8 bg-[#09090D] p-4">
-              {/* Expanding NFC Waves */}
               <AnimatePresence>
                 {(stage === 'tapping' || stage === 'detected') && !shouldReduceMotion && (
                   <>
@@ -157,14 +164,13 @@ export function NfcTapSimulator({
                           ease: 'easeOut',
                         }}
                         className="pointer-events-none absolute h-24 w-24 rounded-full border-2"
-                        style={{ borderColor: activeCard.accentColor }}
+                        style={{ borderColor: accent }}
                       />
                     ))}
                   </>
                 )}
               </AnimatePresence>
 
-              {/* Physical NFC Card */}
               <motion.div
                 animate={
                   stage === 'tapping'
@@ -177,24 +183,24 @@ export function NfcTapSimulator({
                 className="relative z-10 flex h-32 w-56 flex-col justify-between overflow-hidden rounded-2xl border border-white/15 p-4 shadow-2xl"
                 style={{
                   background: `linear-gradient(135deg, #171722 0%, #0D0D13 65%, ${hexToRgba(
-                    activeCard.accentColor,
+                    accent,
                     0.22
                   )} 100%)`,
                 }}
               >
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-1.5">
-                    <MoonLogo size={20} accent={activeCard.accentColor} animateWaves={false} />
+                    <MoonLogo size={20} accent={accent} animateWaves={false} />
                     <span className="font-display text-xs font-bold tracking-wide text-white">
                       MoonWeb lab
                     </span>
                   </div>
-                  <Nfc className="h-5 w-5" style={{ color: activeCard.accentColor }} />
+                  <Nfc className="h-5 w-5" style={{ color: accent }} />
                 </div>
 
                 <div>
-                  <div className="font-mono text-[10px] text-moon-muted">
-                    NFC SMART CARD • #{activeCard.serial}
+                  <div className="truncate font-mono text-[10px] text-moon-muted">
+                    #{activeCard.serial} • {activeCard.label}
                   </div>
                   <div className="mt-0.5 truncate font-mono text-[11px] font-semibold text-white/90">
                     moonweb.tap/#/c/{activeCard.slug}
@@ -202,11 +208,10 @@ export function NfcTapSimulator({
                 </div>
               </motion.div>
 
-              {/* Approaching Phone Icon / Notification */}
               <motion.div
                 animate={
                   stage === 'ready'
-                    ? { y: 42, opacity: 0.8 }
+                    ? { y: 42, opacity: 0.85 }
                     : stage === 'tapping'
                     ? { y: -8, opacity: 1, scale: 1.05 }
                     : { y: -4, opacity: 1, scale: 1 }
@@ -223,7 +228,7 @@ export function NfcTapSimulator({
                   </>
                 ) : (
                   <>
-                    <Smartphone className="h-4 w-4" style={{ color: activeCard.accentColor }} />
+                    <Smartphone className="h-4 w-4" style={{ color: accent }} />
                     <span className="text-xs font-medium text-moon-text">
                       {stage === 'tapping'
                         ? 'Чтение NFC-чипа...'
@@ -234,21 +239,20 @@ export function NfcTapSimulator({
               </motion.div>
             </div>
 
-            {/* Architecture Note */}
             <div className="mt-3.5 rounded-xl border border-white/8 bg-white/[0.03] px-3.5 py-2.5 text-[11.5px] leading-relaxed text-moon-muted">
-              <strong className="text-white">Магия единого сайта:</strong> в чипе карты записана
-              только ссылка <code className="font-mono text-white">#/c/{activeCard.slug}</code>.
-              Один сайт мгновенно подгружает дизайн и кнопки выбранного заведения (+1 к статистике).
+              <strong className="text-white">Несколько карт на 1 кафе:</strong> карта{' '}
+              <code className="font-mono text-white">#{activeCard.serial}</code> открывает профиль{' '}
+              <strong className="text-white">{activeVenue ? activeVenue.name : 'резерва'}</strong> и
+              считает касания именно с этой точки.
             </div>
 
-            {/* CTA */}
             <motion.button
               type="button"
               whileTap={{ scale: 0.97 }}
               disabled={stage !== 'ready'}
               onClick={startTapSequence}
               className="mt-4 flex min-h-[52px] w-full items-center justify-center gap-2 rounded-2xl px-4 py-3 text-sm font-bold text-[#09090D] transition-opacity disabled:opacity-70"
-              style={{ backgroundColor: activeCard.accentColor }}
+              style={{ backgroundColor: accent }}
             >
               <Sparkles className="h-4 w-4" />
               <span>

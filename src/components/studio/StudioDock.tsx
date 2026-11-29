@@ -1,32 +1,36 @@
-import { motion, LayoutGroup } from 'framer-motion';
+import { LayoutGroup, motion } from 'framer-motion';
 import { Eye, EyeOff, LayoutGrid, Nfc, SlidersHorizontal, Sparkles } from 'lucide-react';
 import { hexToRgba } from '../../lib/color';
 import { transitions } from '../../lib/transitions';
-import { AppView, VenueCard } from '../../types/card';
+import { AppView, PhysicalCard, VenueProfile } from '../../types/card';
 
 interface StudioDockProps {
   currentView: AppView;
-  cards: VenueCard[];
-  activeSlug: string;
+  venues: VenueProfile[];
+  cards: PhysicalCard[];
+  activeCardSlug: string;
+  activeVenueId: string;
   guestPreviewHidden: boolean;
-  onSelectCard: (slug: string) => void;
-  onNavigate: (view: AppView, slug?: string) => void;
+  onSelectVenueDemo: (venueId: string) => void;
+  onNavigate: (view: AppView, target?: string) => void;
   onOpenSimulator: () => void;
   onToggleGuestPreview: () => void;
 }
 
 export function StudioDock({
   currentView,
+  venues,
   cards,
-  activeSlug,
+  activeCardSlug,
+  activeVenueId,
   guestPreviewHidden,
-  onSelectCard,
+  onSelectVenueDemo,
   onNavigate,
   onOpenSimulator,
   onToggleGuestPreview,
 }: StudioDockProps) {
-  const activeCard = cards.find((c) => c.slug === activeSlug) || cards[0];
-  const accent = activeCard?.accentColor || '#E5B869';
+  const activeVenue = venues.find((v) => v.id === activeVenueId) || venues[0];
+  const accent = activeVenue?.accentColor || '#E5B869';
 
   if (guestPreviewHidden && currentView === 'card') {
     return (
@@ -48,40 +52,46 @@ export function StudioDock({
 
   return (
     <div className="pointer-events-none fixed inset-x-0 bottom-0 z-50 flex flex-col items-center gap-2 px-3 pb-3 pb-safe">
-      {/* Quick Demo Switcher Strip (only on card view so presenter can flip businesses in 1 tap) */}
+      {/* Quick Venue Demo Switcher */}
       {currentView === 'card' && (
         <motion.div
           initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
           transition={transitions.smooth}
-          className="no-scrollbar pointer-events-auto flex max-w-full items-center gap-1.5 overflow-x-auto rounded-full border border-white/10 bg-[#101017]/88 p-1.5 shadow-dock backdrop-blur-xl"
+          className="no-scrollbar pointer-events-auto flex max-w-[calc(100vw-20px)] items-center gap-1.5 overflow-x-auto rounded-full border border-white/10 bg-[#101017]/88 p-1.5 shadow-dock backdrop-blur-xl"
         >
           <span className="shrink-0 pl-2 pr-1 text-[10px] font-bold uppercase tracking-wider text-moon-subtle">
             Демо:
           </span>
-          {cards.slice(0, 5).map((c) => {
-            const isActive = c.slug === activeSlug;
-            const shortName = c.name
-              .replace(/Кофейня |Барбершоп |Бистро |Бьюти-студия |Свободная карта /g, '')
+          {venues.slice(0, 6).map((v) => {
+            const isActive = v.id === activeVenueId;
+            const count = cards.filter((c) => c.venueId === v.id).length;
+            const shortName = v.name
+              .replace(/Кофейня |Барбершоп |Бистро |Бьюти-студия /g, '')
               .replace(/[«»]/g, '');
             return (
               <button
-                key={c.id}
+                key={v.id}
                 type="button"
-                onClick={() => onSelectCard(c.slug)}
-                className="relative shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold transition-colors"
+                onClick={() => onSelectVenueDemo(v.id)}
+                className="relative flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold transition-colors"
                 style={
                   isActive
                     ? {
-                        backgroundColor: hexToRgba(c.accentColor, 0.2),
-                        color: c.accentColor,
+                        backgroundColor: hexToRgba(v.accentColor, 0.2),
+                        color: v.accentColor,
                       }
                     : {
                         color: '#9C9CAE',
                       }
                 }
               >
-                {shortName}
+                <span>{shortName}</span>
+                {count > 1 && (
+                  <span className="rounded bg-white/10 px-1 font-mono text-[9px] opacity-80">
+                    {count}
+                  </span>
+                )}
               </button>
             );
           })}
@@ -100,7 +110,7 @@ export function StudioDock({
               label: 'Визитка',
               icon: Sparkles,
               active: currentView === 'card',
-              onClick: () => onNavigate('card', activeSlug),
+              onClick: () => onNavigate('card', activeCardSlug),
             },
             {
               id: 'sim' as const,
@@ -114,7 +124,7 @@ export function StudioDock({
               label: 'Редактор',
               icon: SlidersHorizontal,
               active: currentView === 'editor',
-              onClick: () => onNavigate('editor', activeSlug),
+              onClick: () => onNavigate('editor', activeVenueId),
             },
             {
               id: 'admin' as const,

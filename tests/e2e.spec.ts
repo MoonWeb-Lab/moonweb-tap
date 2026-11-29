@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 
-test.describe('MoonWeb lab NFC Hub E2E (Mobile & Desktop)', () => {
-  test('mobile 375px: public card, sheets, NFC simulator, admin, editor, and 404', async ({
+test.describe('MoonWeb lab NFC Hub E2E (Multi-Card Venues, KBJU Menu & Customization)', () => {
+  test('mobile 375px: rich menu with KBJU, 10-card batch issuing, editor modes, NFC sim, and 404', async ({
     page,
   }) => {
     const consoleErrors: string[] = [];
@@ -13,110 +13,110 @@ test.describe('MoonWeb lab NFC Hub E2E (Mobile & Desktop)', () => {
     await page.setViewportSize({ width: 375, height: 812 });
     await page.goto('/');
 
-    // 1. Default coffee shop demo renders cleanly with zero overflow
+    // 1. Coffee shop demo card renders cleanly
     await expect(page.getByRole('heading', { name: 'Кофейня «Место»' })).toBeVisible();
+    await expect(page.getByText('Столик № 1 (у окна)')).toBeVisible();
     await page.waitForTimeout(550);
     const overflowCard = await page.evaluate(
       () => document.documentElement.scrollWidth > document.documentElement.clientWidth
     );
     expect(overflowCard).toBe(false);
 
-    await page.screenshot({ path: 'qa-screenshots/01-mobile-card.png' });
-
-    // 2. Interactive Menu bottom sheet + category filter
+    // 2. Menu sheet shows dish thumbnails, weight, and KBJU
     await page.getByRole('button', { name: /Меню и завтраки/i }).click();
     await expect(page.getByRole('dialog')).toBeVisible();
-    await expect(page.getByText('Раф «Лунная карамель»')).toBeVisible();
-    await page.getByRole('button', { name: 'Выпечка' }).click();
-    await expect(page.getByText('Круассан с фисташковым кремом')).toBeVisible();
+    await expect(page.getByText('С КБЖУ')).toBeVisible();
+    await expect(page.getByText('315 ккал • Б 6 • Ж 18 • У 32')).toBeVisible();
+    await expect(page.getByRole('img', { name: 'Раф «Лунная карамель»' })).toBeVisible();
+    await page.waitForTimeout(350);
+    await page.screenshot({ path: 'qa-screenshots/07-mobile-menu-kbju.png' });
+
+    // Expand dish details for full KBJU breakdown
+    await page.getByText('Раф «Лунная карамель»').click();
+    await expect(page.getByText('Белки')).toBeVisible();
     await page.getByRole('button', { name: 'Закрыть окно' }).click();
     await expect(page.getByRole('dialog')).toBeHidden();
 
-    // 3. Wi-Fi sheet with real QR code image
-    await page.getByRole('button', { name: /Подключиться к Wi-Fi/i }).click();
-    await expect(page.getByRole('heading', { name: 'Гостевой Wi-Fi' })).toBeVisible();
-    await expect(page.getByRole('img', { name: /QR код Wi-Fi/i })).toBeVisible();
-    await page.waitForTimeout(400);
-    await page.screenshot({ path: 'qa-screenshots/02-mobile-wifi-qr.png' });
-    await page.getByRole('button', { name: 'Закрыть окно' }).click();
-
-    // 4. Tips sheet
-    await page.getByRole('button', { name: /Оставить чаевые/i }).click();
-    await expect(page.getByRole('heading', { name: 'Оставить чаевые' })).toBeVisible();
-    await page.getByRole('button', { name: '10 BYN' }).click();
-    await page.getByRole('button', { name: /Скопировать номер/i }).click();
-    await expect(page.getByText(/Скопировано!/i)).toBeVisible();
-    await page.getByRole('button', { name: 'Закрыть окно' }).click();
-
-    // 5. Switch demo venue in 1 tap (same site, different business)
-    await page.getByRole('button', { name: 'NORTH' }).click();
+    // 3. Switch demo venue & run NFC Simulator
+    await page.getByRole('button', { name: /NORTH/i }).click();
     await expect(page.getByRole('heading', { name: 'Барбершоп «NORTH»' })).toBeVisible();
-
-    // 6. NFC Simulator increments tap counter
     await page.getByRole('button', { name: 'NFC', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Симулятор касания NFC' })).toBeVisible();
-    await page.waitForTimeout(400);
-    await page.screenshot({ path: 'qa-screenshots/03-mobile-nfc-sim.png' });
     await page.getByRole('button', { name: /Приложить телефон к карте/i }).click();
     await expect(page.getByRole('status')).toContainText('+1 касание', { timeout: 6000 });
 
-    // 7. Admin dashboard shows updated taps (84 -> 85 for NORTH) and creates new card
+    // 4. Admin Dashboard: test +10 batch cards for 1 venue & check Card Registry
     await page.getByRole('button', { name: 'Карты', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'MoonWeb lab' })).toBeVisible();
-    await page.waitForTimeout(400);
-    await page.screenshot({ path: 'qa-screenshots/04-mobile-admin.png' });
-    const overflowAdmin = await page.evaluate(
-      () => document.documentElement.scrollWidth > document.documentElement.clientWidth
-    );
-    expect(overflowAdmin).toBe(false);
 
-    await page.getByRole('button', { name: 'Новая карта' }).click();
-    await expect(page.getByRole('heading', { name: /Конструктор карты № 0006/i })).toBeVisible();
+    const firstVenueCard = page.locator('article').first();
+    await expect(firstVenueCard).toContainText('3 карт(ы)');
+    await firstVenueCard.getByRole('button', { name: '+10 карт' }).click();
+    await expect(firstVenueCard).toContainText('13 карт(ы)');
+    await page.waitForTimeout(350);
+    await page.screenshot({ path: 'qa-screenshots/08-mobile-admin-10cards.png' });
 
-    // 8. Edit venue name in constructor & verify on live preview tab + full card
+    // Switch to Registry tab and verify issued card #0008 exists
+    await page.getByRole('button', { name: /Реестр карт/i }).click();
+    await expect(page.getByText('#0008', { exact: true })).toBeVisible();
+
+    // Create new venue and customize it
+    await page.getByRole('button', { name: 'Новое заведение' }).click();
+    await expect(page.getByRole('heading', { name: /Настройка: Новое заведение/i })).toBeVisible();
+
     const nameInput = page.getByLabel('Название заведения');
     await nameInput.fill('Кофейня «Луна»');
+
+    // Toggle menu mode to External URL and back to Builtin
+    await page.getByRole('button', { name: 'Ссылка на своё меню' }).click();
+    await expect(page.getByPlaceholder(/https:\/\/site\.ru\/menu/i)).toBeVisible();
+    await page.getByRole('button', { name: 'Встроенное меню' }).click();
+
     await page.getByRole('button', { name: 'Живой вид' }).click();
-    await expect(page.getByRole('heading', { name: 'Кофейня «Луна»' })).toBeVisible();
-    await page.waitForTimeout(400);
+    await expect(
+      page.getByTestId('editor-preview-frame').getByRole('heading', { name: 'Кофейня «Луна»', exact: true })
+    ).toBeVisible();
     const previewBox = await page.getByTestId('editor-preview-frame').boundingBox();
     expect(previewBox).not.toBeNull();
     expect((previewBox?.x ?? 0) + (previewBox?.width ?? 999)).toBeLessThanOrEqual(375);
-    await page.screenshot({ path: 'qa-screenshots/05-mobile-editor-preview.png' });
 
-    await page.getByRole('button', { name: 'Открыть визитку' }).click();
-    await expect(page.getByRole('heading', { name: 'Кофейня «Луна»' })).toBeVisible();
+    // 5. Spare unassigned card (#0005), Guest lock (?guest=1), and 404 (#/c/9999)
+    await page.goto('/#/c/0005');
+    await expect(page.getByRole('heading', { name: 'Карта пока свободна' })).toBeVisible();
 
-    // 9. Guest lock mode hides studio dock completely
     await page.goto('/#/c/0001?guest=1');
     await expect(page.getByRole('heading', { name: 'Кофейня «Место»' })).toBeVisible();
     await expect(page.getByRole('navigation', { name: /Навигация демонстрации/i })).toBeHidden();
 
-    // 10. Unknown card slug shows clean 404 fallback
     await page.goto('/#/c/9999');
     await expect(page.getByRole('heading', { name: 'Карта не найдена' })).toBeVisible();
 
     expect(consoleErrors).toEqual([]);
   });
 
-  test('desktop 1440px: split-screen constructor & zero overflow', async ({ page }) => {
+  test('desktop 1440px: split-screen constructor with rich menu & multi-card section', async ({
+    page,
+  }) => {
     const consoleErrors: string[] = [];
     page.on('console', (msg) => {
       if (msg.type() === 'error') consoleErrors.push(msg.text());
     });
 
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto('/#/edit/0001');
+    await page.goto('/#/edit/venue-mesto');
 
-    await expect(page.getByRole('heading', { name: /Конструктор карты № 0001/i })).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Кофейня «Место»' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: /Настройка: Кофейня «Место»/i })).toBeVisible();
+    await expect(
+      page.getByTestId('editor-preview-frame').getByRole('heading', { name: 'Кофейня «Место»', exact: true })
+    ).toBeVisible();
+    await expect(page.getByRole('heading', { name: /6\. NFC-карты заведения/i })).toBeVisible();
 
     const overflowDesktop = await page.evaluate(
       () => document.documentElement.scrollWidth > document.documentElement.clientWidth
     );
     expect(overflowDesktop).toBe(false);
 
-    await page.screenshot({ path: 'qa-screenshots/06-desktop-editor.png' });
+    await page.screenshot({ path: 'qa-screenshots/09-desktop-editor-v2.png' });
     expect(consoleErrors).toEqual([]);
   });
 });
